@@ -1,6 +1,6 @@
 # WolfTg
 
-English | [العربية](README.ar.md)
+English | [العربية](https://github.com/eeeob/WolfTg/blob/main/README.ar.md)
 
 Official Python SDK for the **WolfTg API**.
 
