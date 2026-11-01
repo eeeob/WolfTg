@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Generic, Optional, Tuple, TypeVar, TYPE_CHECKING
+from typing import Generic, TypeVar, TYPE_CHECKING
 
 from pydantic import ValidationError
 from http import HTTPStatus
@@ -45,9 +45,9 @@ class BaseSession(ABC, Generic[ClientT]):
     def _resolve_call_params(
         self,
         api_method: ApiMethod,
-        retries: Optional[int],
-        sleep_threshold: Optional[Number],
-        ) -> Tuple[int, Number, RequestData]:
+        retries: int | None,
+        sleep_threshold: Number | None,
+        ) -> tuple[int, Number, RequestData]:
 
         if retries is None:
             retries = self.retries
@@ -98,7 +98,7 @@ class BaseSession(ABC, Generic[ClientT]):
         self,
         request_data: RequestData,
         *,
-        timeout: Optional[Number] = None
+        timeout: Number | None = None
         ):
         raise NotImplementedError
 

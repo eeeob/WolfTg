@@ -1,4 +1,4 @@
-from typing import Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING
 
 from pytrove.typings import Number
 from ...errors import TooManyRequests
@@ -30,9 +30,9 @@ class AsyncIoSession(BaseSession["AsyncClient"]):
     async def __call__(
         self,
         api_method: ApiMethod[ApiType],
-        retries: Optional[int] = None,
-        timeout: Optional[Number] = None,
-        sleep_threshold: Optional[Number] = None,
+        retries: int | None = None,
+        timeout: Number | None = None,
+        sleep_threshold: Number | None = None,
         ) -> ApiType:
 
         retries, sleep_threshold, req_data = self._resolve_call_params(

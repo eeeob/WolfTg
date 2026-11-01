@@ -1,4 +1,3 @@
-from typing import Optional
 from aiohttp import ClientSession, TCPConnector, ClientTimeout
 
 from pytrove.typings import Number
@@ -16,15 +15,15 @@ class AiohttpSession(AsyncIoSession):
         *args, 
         limit: int = 100, 
         limit_per_host: int = 0, 
-        ttl_dns_cache: Optional[Number] = 3600, 
-        loop: Optional[asyncio.AbstractEventLoop] = None, 
+        ttl_dns_cache: Number | None = 3600, 
+        loop: asyncio.AbstractEventLoop | None = None, 
         **kw, 
         ) -> None:
         
         super().__init__(*args, **kw)
 
         self._timeout = ClientTimeout(total=float(self.timeout))
-        self._session: Optional[ClientSession] = None
+        self._session: ClientSession | None = None
         self._connector_init = {
             "limit": limit, 
             "limit_per_host": limit_per_host, 

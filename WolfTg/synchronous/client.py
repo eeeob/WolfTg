@@ -1,4 +1,5 @@
-from typing import Any, Callable, Dict, Optional, Type, Tuple
+from typing import Any
+from collections.abc import Callable
 
 from pytrove.typings import Number
 from pytrove import (
@@ -28,10 +29,10 @@ class Client(BaseClient[Session]):
         api_key: str,
         config: ApiConfig = api_config,
         session_factory: Callable[..., Session] = RequestsSession,
-        session_args: Optional[Tuple[Any, ...]] = None,
-        session_kwargs: Optional[Dict[str, Any]] = None,
-        context: Optional[Dict[str, Any]] = None,
-        error_handlers: Optional[Dict[Type[Exception], ErrorHandler]] = None,
+        session_args: tuple[Any, ...] | None = None,
+        session_kwargs: dict[str, Any] | None = None,
+        context: dict[str, Any] | None = None,
+        error_handlers: dict[type[Exception], ErrorHandler] | None = None,
         use_awaitable_runner: bool = False,
 
         ):
@@ -45,15 +46,15 @@ class Client(BaseClient[Session]):
         )
 
         self._use_awaitable_runner = use_awaitable_runner
-        self._awaitable_runner: Optional[AwaitableRunner] = None
+        self._awaitable_runner: AwaitableRunner | None = None
 
     def __call__(
         self,
         method: ApiMethod[ApiType],
-        retries: Optional[int] = None,
-        timeout: Optional[Number] = None,
-        sleep_threshold: Optional[Number] = None,
-        error_handlers: Optional[ErrorHandlersArg] = None,
+        retries: int | None = None,
+        timeout: Number | None = None,
+        sleep_threshold: Number | None = None,
+        error_handlers: ErrorHandlersArg | None = None,
         ) -> ApiType:
 
         self._apply_context(method)

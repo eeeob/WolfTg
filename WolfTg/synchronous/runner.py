@@ -1,4 +1,5 @@
-from typing import Awaitable, Optional, Tuple, TypeVar
+from typing import TypeVar
+from collections.abc import Awaitable
 
 from pytrove import run_awaitable_sync
 
@@ -17,11 +18,11 @@ class AwaitableRunner:
     thread-safe `close()` that lets pending work finish first.
     """
 
-    def __init__(self, timeout: Optional[float] = None) -> None:
+    def __init__(self, timeout: float | None = None) -> None:
         self.timeout = timeout
         self._cond = threading.Condition()
-        self._loop: Optional[asyncio.AbstractEventLoop] = None
-        self._thread: Optional[threading.Thread] = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._thread: threading.Thread | None = None
         self._in_flight = 0
         self._closed = False
 
@@ -123,7 +124,7 @@ async def _drain() -> None:
         await asyncio.gather(*pending, return_exceptions=True)
 
 
-async def _shielded(awaitable: Awaitable[T]) -> Tuple[Optional[T], Optional[BaseException]]:
+async def _shielded(awaitable: Awaitable[T]) -> tuple[T | None, BaseException | None]:
     try:
         return await awaitable, None
     except (SystemExit, KeyboardInterrupt) as exc:

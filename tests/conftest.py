@@ -10,7 +10,7 @@ ERR_BODY = '{"ok": false, "error_id": "INVALID_SECTION", "message": "bad", "erro
 def rate_limited_body(error_value):
     return (
         '{"ok": false, "error_id": "TOO_MANY_REQUESTS", '
-        '"message": "slow down", "error_value": %s}' % error_value
+        f'"message": "slow down", "error_value": {error_value}}}'
     )
 
 

@@ -26,7 +26,7 @@ block is generic.
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from pytrove import dedupe, to_pascal_case, to_snake_case
 
 import ast
@@ -128,10 +128,10 @@ SCALAR_HINTS: dict[tuple[str, str], str] = {
 
 # --- type expressions ------------------------------------------------------
 
-# The `typing` names the generated annotations are built from.
-DICT_TYPE = "Dict"
-UNION_TYPE = "Union"
-OPTIONAL_TYPE = "Optional"
+# The names the generated annotations are built from: builtin generics and
+# `X | Y` unions (PEP 585/604, fine at runtime on the 3.10 floor).
+DICT_TYPE = "dict"
+UNION_SEPARATOR = " | "
 ANY_TYPE = "Any"
 NONE_TYPE = "None"
 
@@ -145,9 +145,7 @@ NUMBER_TYPE = "Number"
 DEFAULT_KEY_TYPE = "str"
 
 # Imported from `typing`; everything else there is left alone.
-TYPING_NAMES = frozenset((
-    ANY_TYPE, DICT_TYPE, LITERAL_TYPE, OPTIONAL_TYPE, UNION_TYPE, "List", "Tuple",
-))
+TYPING_NAMES = frozenset((ANY_TYPE, LITERAL_TYPE))
 
 # تُستورد من TYPINGS_MODULE؛ أما `Number` فمن PYTROVE_TYPINGS_MODULE مباشرة.
 SCALAR_NAMES = frozenset(SCALAR_HINTS.values())
@@ -302,6 +300,19 @@ def tokens(expr: str) -> list[str]:
     return re.findall(r"[A-Za-z_][A-Za-z0-9_]*", _STRING_PATTERN.sub(" ", expr))
 
 
+def optional(expr: str) -> str:
+    """`expr | None`, unless `expr` already admits `None`.
+
+    `None | None` is a runtime `TypeError`, not a redundancy, so a bare `None`
+    is returned as is.
+    """
+
+    if expr == NONE_TYPE or expr.endswith(f"{UNION_SEPARATOR}{NONE_TYPE}"):
+        return expr
+
+    return f"{expr}{UNION_SEPARATOR}{NONE_TYPE}"
+
+
 def docstring(text: str, indent: str) -> str:
     """Render `text` as a docstring, escaping anything that would break out."""
 
@@ -427,7 +438,7 @@ class ModelField:
     type_expr: str
     default: Any = REQUIRED
     constraints: dict[str, Any] = field(default_factory=dict)
-    doc: Optional[str] = None
+    doc: str | None = None
 
 
     @property
@@ -512,7 +523,7 @@ class Alias:
 
     name: str
     expr: str
-    doc: Optional[str] = None
+    doc: str | None = None
     inline: list[Model] = field(default_factory=list)
 
     package = TYPE_PACKAGE
@@ -671,7 +682,7 @@ class Registry:
         return name
 
     def _best_base(self, fields: list[ModelField]) -> tuple[str, list[ModelField]]:
-        best: Optional[Model] = None
+        best: Model | None = None
 
         for candidate in self.models:
             depth = len(candidate.signature)
@@ -797,12 +808,12 @@ class TypeCompiler:
         exprs = dedupe(exprs)
         expr = self._merge_maps(exprs) if len(exprs) > 1 else exprs[0]
 
-        return f"{OPTIONAL_TYPE}[{expr}]" if nullable else expr
+        return optional(expr) if nullable else expr
 
     def _merge_maps(self, exprs: list[str]) -> str:
-        """Union alternatives, factoring a shared `Dict[K, ...]` prefix inward.
+        """Union alternatives, factoring a shared `dict[K, ...]` prefix inward.
 
-        `Dict[K, A] | Dict[K, B]` is really "a map of K to either" -- saying it
+        `dict[K, A] | dict[K, B]` is really "a map of K to either" -- saying it
         that way keeps the alternation on the leaf, where it belongs.
         """
 
@@ -813,7 +824,7 @@ class TypeCompiler:
             values = [e[len(prefix) + 2:-1] for e in exprs]
             return f"{prefix}, {self._merge_maps(values) if len(set(values)) > 1 else values[0]}]"
 
-        return f"{UNION_TYPE}[{', '.join(exprs)}]"
+        return UNION_SEPARATOR.join(exprs)
 
     def _object(self, schema: dict, path: str, name: str, keys: tuple, depth: int) -> str:
         if PROPERTIES_KEY in schema:
@@ -885,8 +896,8 @@ class TypeCompiler:
 
         # A null default only makes sense on an optional type; the schema
         # usually spells that out via `anyOf`, but not always.
-        if default is None and not type_expr.startswith(f"{OPTIONAL_TYPE}["):
-            type_expr = f"{OPTIONAL_TYPE}[{type_expr}]"
+        if default is None:
+            type_expr = optional(type_expr)
 
         # An enum's default is a wire value; name the member instead.
         elif type_expr in self.registry.enum_members:

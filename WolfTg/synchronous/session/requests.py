@@ -1,5 +1,3 @@
-from typing import Optional
-
 from requests.adapters import HTTPAdapter
 from requests import Session as ReqSession
 from requests.exceptions import Timeout as ReqTimeout
@@ -18,7 +16,7 @@ class RequestsSession(Session):
 
         super().__init__(*args, **kw)
 
-        self._session: Optional[ReqSession] = None
+        self._session: ReqSession | None = None
         self._adapter_init = {
             "pool_connections": pool_connections, 
             "pool_maxsize": pool_maxsize, 

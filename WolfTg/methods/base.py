@@ -1,7 +1,7 @@
 import warnings
 
 from abc import ABC, abstractmethod
-from typing import Optional, ClassVar, Generic, Type, Any, Dict, TYPE_CHECKING
+from typing import ClassVar, Generic, Any, TYPE_CHECKING
 from pydantic import BaseModel, ConfigDict, JsonValue, model_validator, PrivateAttr
 
 from ..types import ApiType
@@ -16,11 +16,11 @@ else:
 
 class Response(BaseModel, Generic[ApiType]):
     ok: bool
-    result: Optional[ApiType] = None
+    result: ApiType | None = None
 
-    error_id: Optional[str] = None
-    error_value: Optional[JsonValue] = None
-    message: Optional[str] = None
+    error_id: str | None = None
+    error_value: JsonValue | None = None
+    message: str | None = None
 
 
     @model_validator(mode='after')
@@ -39,24 +39,24 @@ class ApiMethod(BaseModel, Generic[ApiType], ABC):
     )
 
     if TYPE_CHECKING:
-        __returning__: ClassVar[Type[ApiType]]
+        __returning__: ClassVar[type[ApiType]]
         __request_method__: ClassVar[str]
     else:
         @property
         @abstractmethod
-        def __returning__(self) -> Type[ApiType]:
+        def __returning__(self) -> type[ApiType]:
             pass
         @property
         @abstractmethod
         def __request_method__(self) -> str:
             pass
 
-    _context: Optional[Dict[str, Any]] = PrivateAttr(default=None)
+    _context: dict[str, Any] | None = PrivateAttr(default=None)
     _ctx_applied: bool = PrivateAttr(default=False)
     _client_ctx_applied: bool = PrivateAttr(default=False)
 
     @property
-    def context(self) -> Optional[Dict[str, Any]]:
+    def context(self) -> dict[str, Any] | None:
         return self._context
 
     def with_ctx(self, **context: Any) -> Self:
@@ -77,7 +77,7 @@ class ApiMethod(BaseModel, Generic[ApiType], ABC):
             self._ctx_applied = True
         return self
 
-    def _merge_client_ctx(self, client_context: Dict[str, Any]) -> None:
+    def _merge_client_ctx(self, client_context: dict[str, Any]) -> None:
         """Merge a client's own context in, without the `with_ctx` warning.
 
         Caller-set context always wins on conflicting keys. Warns if some

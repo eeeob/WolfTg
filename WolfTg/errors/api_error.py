@@ -1,4 +1,4 @@
-from typing import Any, Optional, ClassVar, TYPE_CHECKING
+from typing import Any, ClassVar, TYPE_CHECKING
 
 from .exceptions.all import exceptions as exceptions_dict
 from . import exceptions
@@ -24,8 +24,8 @@ class ApiError(Exception):
 
     def __init__(
         self, 
-        value: Optional[Any] = None, 
-        method_name: Optional[str] = None, 
+        value: Any | None = None, 
+        method_name: str | None = None, 
         ):
 
         super().__init__("WolfTg says: [{} {}] - {} {}".format(
@@ -41,7 +41,7 @@ class ApiError(Exception):
     def raise_it(
         error_code: int, 
         response: "Response", 
-        method_name: Optional[str] = None
+        method_name: str | None = None
         ) -> Never:
 
         error_message = response.message

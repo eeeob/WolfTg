@@ -1,7 +1,8 @@
 from weakref import WeakValueDictionary
 
 from abc import ABC
-from typing import Any, Dict, Generic, Iterable, Optional, Type, TypeVar, Union, TypeAlias, TYPE_CHECKING
+from typing import Any, Generic, TypeVar, Union, TypeAlias, TYPE_CHECKING
+from collections.abc import Iterable
 
 from pytrove.typings import MaybeCoroutineCallable
 from pytrove import validation
@@ -19,11 +20,8 @@ ErrorHandler: TypeAlias = MaybeCoroutineCallable[
     [Exception, Union["AsyncClient", "Client"], "ApiMethod"],
     Any
     ]
-NormalizedErrorHandlers: TypeAlias = Dict[Type[Exception], Dict[Optional[Type[ApiMethod]], ErrorHandler]]
-ErrorHandlersArg: TypeAlias = Union[
-    Dict[Type[Exception], ErrorHandler],
-    NormalizedErrorHandlers,
-]
+NormalizedErrorHandlers: TypeAlias = dict[type[Exception], dict[type[ApiMethod] | None, ErrorHandler]]
+ErrorHandlersArg: TypeAlias = dict[type[Exception], ErrorHandler] | NormalizedErrorHandlers
 
 
 
@@ -35,8 +33,8 @@ class BaseClient(ABC, Generic[SessionT]):
         api_key: str,
         session: SessionT,
         config: ApiConfig = api_config,
-        context: Optional[Dict[str, Any]] = None,
-        error_handlers: Optional[ErrorHandlersArg] = None,
+        context: dict[str, Any] | None = None,
+        error_handlers: ErrorHandlersArg | None = None,
         ) -> None:
 
         self.config = config
@@ -49,7 +47,7 @@ class BaseClient(ABC, Generic[SessionT]):
         self.error_handlers: NormalizedErrorHandlers = self._normalize_error_handlers(error_handlers)
 
         self.__api_key = api_key
-        self.__context: Dict[str, Any] = dict(context or {})
+        self.__context: dict[str, Any] = dict(context or {})
 
         # Which ApiMethod instances THIS client has already injected its own
         # context into -- scoped per client, so a different client reusing the
@@ -62,11 +60,11 @@ class BaseClient(ABC, Generic[SessionT]):
         # instance is garbage-collected, with no manual finalizer needed, and
         # a later object reusing the same id() can't be mistaken for the
         # original since the old entry is already gone by then.
-        self.__ctx_applied_ids: "WeakValueDictionary[int, ApiMethod]" = WeakValueDictionary()
+        self.__ctx_applied_ids: WeakValueDictionary[int, ApiMethod] = WeakValueDictionary()
 
     @staticmethod
     def _normalize_error_handlers(
-        error_handlers: Optional[ErrorHandlersArg],
+        error_handlers: ErrorHandlersArg | None,
         ) -> NormalizedErrorHandlers:
         """Normalize either accepted shape into method-type -> handler buckets.
 
@@ -91,14 +89,14 @@ class BaseClient(ABC, Generic[SessionT]):
         return self.__api_key
 
     @property
-    def context(self) -> Dict[str, Any]:
+    def context(self) -> dict[str, Any]:
         return self.__context
 
     def add_error_handler(
         self,
-        exc_type: Type[Exception],
+        exc_type: type[Exception],
         handler: ErrorHandler,
-        methods: Optional[Iterable[Type[ApiMethod]]] = None,
+        methods: Iterable[type[ApiMethod]] | None = None,
         ) -> None:
         """Register a handler for `exc_type`.
 
@@ -121,9 +119,9 @@ class BaseClient(ABC, Generic[SessionT]):
     def get_error_handler(
         self,
         error: Exception,
-        method: Optional[Union[ApiMethod, Type[ApiMethod]]] = None,
-        extra: Optional[NormalizedErrorHandlers] = None,
-        ) -> Optional[ErrorHandler]:
+        method: ApiMethod | type[ApiMethod] | None = None,
+        extra: NormalizedErrorHandlers | None = None,
+        ) -> ErrorHandler | None:
         """Resolve the handler for `error` (optionally scoped to `method`).
 
         `extra` is consulted before `self.error_handlers` at each exception

@@ -1,4 +1,4 @@
-from typing import Dict, Literal, Any, Optional, TYPE_CHECKING
+from typing import Literal, Any, TYPE_CHECKING
 from dataclasses import dataclass
 
 if TYPE_CHECKING:
@@ -8,9 +8,9 @@ if TYPE_CHECKING:
 @dataclass(frozen=True, slots=True)
 class RequestData:
     method: Literal["GET", "POST"]
-    headers: Dict[str, str]
+    headers: dict[str, str]
     url: str
-    json_data: Optional[Dict[str, Any]] = None
+    json_data: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True, slots=True)
