@@ -1,4 +1,4 @@
-"""Contract for the public API: `__all__`, star-imports and the single-sourced version.
+"""Contract for the public API: `__all__` and the single-sourced version.
 
 The generated packages re-export whatever their submodules declare, so a name
 missing from (or duplicated in) a generated `__all__` is caught here rather than
@@ -16,19 +16,14 @@ import pytest
 
 import WolfTg
 
-# Every package that defines `__all__`.
-PACKAGES = [
-    "WolfTg",
-    "WolfTg.methods",
-    "WolfTg.types",
-    "WolfTg.enums",
-    "WolfTg.errors",
-    "WolfTg.errors.exceptions",
-    "WolfTg.synchronous",
-    "WolfTg.synchronous.session",
-    "WolfTg.asynchronous",
-    "WolfTg.asynchronous.session",
-    "WolfTg.utils",
+# Every module that defines `__all__`, discovered so a new one can't be skipped silently.
+MODULES = [
+    name
+    for name in [
+        "WolfTg",
+        *(info.name for info in pkgutil.walk_packages(WolfTg.__path__, "WolfTg.")),
+    ]
+    if hasattr(importlib.import_module(name), "__all__")
 ]
 
 # Packages that re-export everything their submodules declare; the rest expose a deliberate subset.
@@ -44,16 +39,17 @@ AGGREGATORS = [
 HATCH_VERSION_PATTERN = r"""^(__version__|VERSION) *= *(['"])v?(?P<version>.+?)\2"""
 
 
-@pytest.mark.parametrize("name", PACKAGES)
-def test_star_import_matches_all(name: str) -> None:
+@pytest.mark.parametrize("name", MODULES)
+def test_every_name_in_all_resolves(name: str) -> None:
     module = importlib.import_module(name)
-    namespace: dict[str, object] = {}
-    exec(f"from {name} import *", namespace)  # noqa: S102
-    namespace.pop("__builtins__")
-    assert set(namespace) == set(module.__all__)
+    assert [n for n in module.__all__ if not hasattr(module, n)] == []
 
 
-@pytest.mark.parametrize("name", PACKAGES)
+def test_aggregators_are_discovered_modules() -> None:
+    assert [name for name in AGGREGATORS if name not in MODULES] == []
+
+
+@pytest.mark.parametrize("name", MODULES)
 def test_all_is_unique_and_public(name: str) -> None:
     exported = importlib.import_module(name).__all__
     assert len(exported) == len(set(exported))
