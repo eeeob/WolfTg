@@ -27,6 +27,7 @@ block is generic.
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
+from pytrove import dedupe, to_pascal_case, to_snake_case
 
 import ast
 import json
@@ -34,8 +35,6 @@ import re
 import shutil
 
 
-_SNAKE1_PATTERN = re.compile(r"(.)([A-Z][a-z]+)")
-_SNAKE2_PATTERN = re.compile(r"([a-z0-9])([A-Z])")
 _STRING_PATTERN = re.compile(r"'[^']*'|\"[^\"]*\"")
 
 
@@ -250,14 +249,6 @@ class Raw(str):
 
 
 
-def snake(text: str) -> str:
-    return ("_" if text.startswith("_") else "") + _SNAKE2_PATTERN.sub(
-        r"\1_\2", _SNAKE1_PATTERN.sub(r"\1_\2", text)
-    ).lower()
-
-def pascal(text: str) -> str:
-    return "".join(i.capitalize() for i in snake(text).split("_") if i)
-
 def literal(value: Any) -> str:
     return str(value) if isinstance(value, Raw) else repr(value)
 
@@ -287,7 +278,7 @@ def derive_model_name(path: str) -> str:
     if mapped and rest == [RESULT_KEY]:
         rest.append(MAP_ITEM_SUFFIX)
 
-    return PRIVATE_PREFIX + method + "".join(pascal(part) for part in rest)
+    return PRIVATE_PREFIX + method + "".join(to_pascal_case(part) for part in rest)
 
 
 def map_key_names(text: str) -> list[str]:
@@ -298,7 +289,7 @@ def map_key_names(text: str) -> list[str]:
     country-keyed map land on `RegionCode` instead of a bare `str`.
     """
 
-    return list(dict.fromkeys(re.findall(r"\{(\w+):", text)))
+    return dedupe(re.findall(r"\{(\w+):", text))
 
 
 def tokens(expr: str) -> list[str]:
@@ -474,7 +465,7 @@ class Enum:
 
     @property
     def module(self) -> str:
-        return snake(self.name)
+        return to_snake_case(self.name)
 
     def render(self, imports: Imports) -> str:
         imports.add(ENUM_STDLIB_MODULE, ENUM_AUTO)
@@ -499,7 +490,7 @@ class Model:
 
     @property
     def module(self) -> str:
-        return snake(self.name)
+        return to_snake_case(self.name)
 
     @property
     def signature(self) -> tuple:
@@ -528,7 +519,7 @@ class Alias:
 
     @property
     def module(self) -> str:
-        return snake(self.name)
+        return to_snake_case(self.name)
 
     def render(self, imports: Imports) -> str:
         imports.use_expr(self.expr)
@@ -558,7 +549,7 @@ class Method:
 
     @property
     def module(self) -> str:
-        return snake(self.name)
+        return to_snake_case(self.name)
 
     def raises(self) -> str:
         """The `Raises:` section, naming the exception class per error id.
@@ -576,7 +567,7 @@ class Method:
         for code in sorted(self.errors, key=int):
             for error_id, message in sorted(self.errors[code].items()):
                 lines.append(RAISES_LINE.format(
-                    indent=INDENT, exception=pascal(error_id), code=code, message=message,
+                    indent=INDENT, exception=to_pascal_case(error_id), code=code, message=message,
                 ))
 
         return "\n".join(lines)
@@ -803,7 +794,7 @@ class TypeCompiler:
             # Alternatives sit side by side, so they all start at this depth.
             exprs = [self.compile(m, f"{path}|{i}", name, keys, depth) for i, m in enumerate(real)]
 
-        exprs = list(dict.fromkeys(exprs))
+        exprs = dedupe(exprs)
         expr = self._merge_maps(exprs) if len(exprs) > 1 else exprs[0]
 
         return f"{OPTIONAL_TYPE}[{expr}]" if nullable else expr

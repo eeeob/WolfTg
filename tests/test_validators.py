@@ -47,6 +47,14 @@ def test_invalid_otp_code_is_rejected(value):
         SetCodeAccount(phone_number="+14155552671", code=value)
 
 
+@pytest.mark.parametrize("value", ["١٢٣٤٥", "-1234", "1_234"])
+def test_otp_code_must_be_five_ascii_digits(value):
+    """pytrove 2.0 made is_tg_otp_code strict; 1.x let these through to the API."""
+
+    with pytest.raises(ValidationError):
+        SetCodeAccount(phone_number="+14155552671", code=value)
+
+
 # --- enum-typed fields ---------------------------------------------------
 
 def test_invalid_enum_value_is_rejected():

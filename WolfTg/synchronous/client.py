@@ -6,14 +6,13 @@ from pytrove import (
     safe_call, 
     run_awaitable_sync
 )
-# من pytrove.classes لا من الواجهة العليا: الأخيرة تجمعه بـ `*__all__` متداخل لا تراه أدوات الأنواع.
-from pytrove.classes import SyncAwaitableRunner
 from ..methods import ApiMethod
 from ..types import ApiType
 from ..models import ApiConfig, api_config
 from ..base_client import BaseClient, ErrorHandler, ErrorHandlersArg
 
 from .session import Session, RequestsSession
+from .runner import AwaitableRunner
 
 import sys
 
@@ -46,7 +45,7 @@ class Client(BaseClient[Session]):
         )
 
         self._use_awaitable_runner = use_awaitable_runner
-        self._awaitable_runner: Optional[SyncAwaitableRunner] = None
+        self._awaitable_runner: Optional[AwaitableRunner] = None
 
     def __call__(
         self,
@@ -95,7 +94,7 @@ class Client(BaseClient[Session]):
         self.session.start()
 
         if self._use_awaitable_runner and self._awaitable_runner is None:
-            self._awaitable_runner = SyncAwaitableRunner(lazy=True)
+            self._awaitable_runner = AwaitableRunner()
 
     def stop(self):
         self.session.stop()
