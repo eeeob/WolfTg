@@ -1,4 +1,8 @@
-from typing import Literal, Any, TYPE_CHECKING
+"""API connection settings and the request data built from an `ApiMethod`."""
+
+from __future__ import annotations as _annotations
+
+from typing import Literal, Any, TYPE_CHECKING, cast
 from dataclasses import dataclass
 
 if TYPE_CHECKING:
@@ -7,6 +11,8 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True)
 class RequestData:
+    """HTTP request ready to be sent by a session."""
+
     method: Literal["GET", "POST"]
     headers: dict[str, str]
     url: str
@@ -15,12 +21,15 @@ class RequestData:
 
 @dataclass(frozen=True, slots=True)
 class ApiConfig:
+    """Base URL and API key header used to build requests."""
+
     base_url: str = "https://wolf-tg.com/api/{api_method}"
     api_key_header: str = "X-API-Key"
 
-    def build_request(self, api_key: str, api_method: "ApiMethod") -> RequestData:
+    def build_request(self, api_key: str, api_method: ApiMethod) -> RequestData:
+        """Build the request that calls `api_method` with `api_key`."""
         return RequestData(
-            method=api_method.__request_method__.upper(),
+            method=cast("Literal['GET', 'POST']", api_method.__request_method__.upper()),
             headers={self.api_key_header: api_key},
             url=self.base_url.format_map({"api_method": type(api_method).__name__}),
             json_data=api_method.model_dump(),

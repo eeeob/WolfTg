@@ -1,4 +1,4 @@
-# Generated files are excluded in the ruff/ty config (pyproject.toml), since hooks run on the whole project.
+# Hooks run on the whole project: ruff excludes generated files (pyproject.toml); ty checks them too.
 repos:
   - repo: local
     hooks:

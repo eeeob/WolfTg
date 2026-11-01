@@ -1,3 +1,7 @@
+"""Base classes for API methods and the response envelope."""
+
+from __future__ import annotations as _annotations
+
 import warnings
 
 from abc import ABC, abstractmethod
@@ -15,6 +19,8 @@ else:
 
 
 class Response(BaseModel, Generic[ApiType]):
+    """API response envelope: `result` on success, error fields on failure."""
+
     ok: bool
     result: ApiType | None = None
 
@@ -24,13 +30,17 @@ class Response(BaseModel, Generic[ApiType]):
 
     @model_validator(mode="after")
     def check_error_fields(self) -> Self:
+        """Require `message` and `error_id` on a failed response."""
         if not self.ok and not (self.message and self.error_id is not None):
-            raise ValueError("Failed response must have both message and error_id")
+            msg = "Failed response must have both message and error_id"
+            raise ValueError(msg)
 
         return self
 
 
-class ApiMethod(BaseModel, Generic[ApiType], ABC):
+class ApiMethod(BaseModel, ABC, Generic[ApiType]):
+    """Base class for API methods; call one with a client to get its `ApiType` result."""
+
     model_config = ConfigDict(
         extra="allow",
         use_enum_values=True,
@@ -39,19 +49,19 @@ class ApiMethod(BaseModel, Generic[ApiType], ABC):
     )
 
     if TYPE_CHECKING:
-        __returning__: ClassVar[type[ApiType]]
+        __returning__: ClassVar[type[Any]]
         __request_method__: ClassVar[str]
     else:
 
         @property
         @abstractmethod
         def __returning__(self) -> type[ApiType]:
-            pass
+            """Result type the API returns for this method."""
 
         @property
         @abstractmethod
         def __request_method__(self) -> str:
-            pass
+            """HTTP method used to call this API method."""
 
     _context: dict[str, Any] | None = PrivateAttr(default=None)
     _ctx_applied: bool = PrivateAttr(default=False)
@@ -59,9 +69,11 @@ class ApiMethod(BaseModel, Generic[ApiType], ABC):
 
     @property
     def context(self) -> dict[str, Any] | None:
+        """Context set on this instance, or None."""
         return self._context
 
     def with_ctx(self, **context: Any) -> Self:
+        """Merge `context` into this instance and return it; warns if context was already set."""
         if context:
             if self._ctx_applied:
                 warnings.warn(
@@ -89,7 +101,6 @@ class ApiMethod(BaseModel, Generic[ApiType], ABC):
         reaching here), so getting here with the flag already set means a
         *different* client is reusing an instance another client touched.
         """
-
         if not client_context:
             return
 

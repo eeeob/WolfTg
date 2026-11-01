@@ -1,3 +1,7 @@
+"""Annotated types that validate phone numbers, region codes and Telegram OTP codes."""
+
+from __future__ import annotations as _annotations
+
 from typing import Annotated, TypeAlias
 from pydantic import AfterValidator
 

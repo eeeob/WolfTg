@@ -1,20 +1,24 @@
+"""`BaseSession`: request building and response parsing shared by all sessions."""
+
+from __future__ import annotations as _annotations
+
 from abc import ABC, abstractmethod
-from typing import Generic, TypeVar, TYPE_CHECKING
+from typing import Any, Generic, TypeVar, TYPE_CHECKING
 
 from pydantic import ValidationError
 from http import HTTPStatus
 
-from .errors import ApiError, InvalidResponseError, ResponseValidationError, TooManyRequests
+from .errors import ApiError, InvalidResponseError, ResponseValidationError
 from .methods import ApiMethod, Response
-from .models import RequestData
-from .types import ApiType
-from pytrove.typings import Number
 
 import json
 import logging
 
 if TYPE_CHECKING:
+    from pytrove.typings import Number
     from .base_client import BaseClient
+    from .models import RequestData
+    from .types import ApiType
 
 log = logging.getLogger(__name__)
 
@@ -35,7 +39,7 @@ class BaseSession(ABC, Generic[ClientT]):
         timeout: Number = TIMEOUT,
         sleep_threshold: Number = SLEEP_THRESHOLD,
     ) -> None:
-
+        """Bind the session to `client` and set its default call settings."""
         self.client: ClientT = client
 
         self.retries = retries
@@ -58,7 +62,8 @@ class BaseSession(ABC, Generic[ClientT]):
         # Without this the retry loop's range() is empty and the request is
         # never sent, which surfaces as a misleading "timed out" error.
         if retries < 1:
-            raise ValueError(f"retries must be >= 1, got {retries}")
+            msg = f"retries must be >= 1, got {retries}"
+            raise ValueError(msg)
 
         req_data = self.client.config.build_request(self.client.api_key, api_method)
 
@@ -88,7 +93,11 @@ class BaseSession(ABC, Generic[ClientT]):
         ApiError.raise_it(status_code, response, method_name)
 
     @abstractmethod
-    def make_request(self, request_data: RequestData, *, timeout: Number | None = None):
+    def make_request(self, request_data: RequestData, *, timeout: Number | None = None) -> Any:
+        """Send `request_data` and return `(status_code, body_text)`.
+
+        Sync sessions return the tuple, async sessions a coroutine resolving to it.
+        """
         raise NotImplementedError
 
 

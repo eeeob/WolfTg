@@ -5,6 +5,11 @@ The StrEnum backport is the risky part: a plain `class X(str, Enum)` turns
 silently change every enum value sent to the API.
 """
 
+from __future__ import annotations as _annotations
+
+import compileall
+import enum
+import pathlib
 import sys
 from enum import auto
 
@@ -22,20 +27,18 @@ from WolfTg.enums import (
 from WolfTg.methods import BuySessions
 
 
-def test_strenum_base_is_importable():
+def test_strenum_base_is_importable() -> None:
     assert StrEnum is not None
 
 
-def test_backport_is_only_used_below_311():
-    import enum
-
+def test_backport_is_only_used_below_311() -> None:
     if sys.version_info >= (3, 11):
         assert StrEnum is enum.StrEnum
     else:
         assert StrEnum is not getattr(enum, "StrEnum", None)
 
 
-def test_auto_yields_lowercased_member_name():
+def test_auto_yields_lowercased_member_name() -> None:
     class Sample(StrEnum):
         ACTIVE = auto()
         PYROGRAM_STRING = auto()
@@ -44,7 +47,7 @@ def test_auto_yields_lowercased_member_name():
     assert Sample.PYROGRAM_STRING.value == "pyrogram_string"
 
 
-def test_members_are_real_strings():
+def test_members_are_real_strings() -> None:
     class Sample(StrEnum):
         ACTIVE = auto()
 
@@ -71,13 +74,13 @@ def test_members_are_real_strings():
         (SendCodeType.EMAIL, "email"),
     ],
 )
-def test_wire_values_of_every_public_enum(member, expected):
+def test_wire_values_of_every_public_enum(member: StrEnum, expected: str) -> None:
     """Locks the exact strings the API sees, on every supported Python."""
 
     assert member.value == expected
 
 
-def test_enum_values_survive_model_dump():
+def test_enum_values_survive_model_dump() -> None:
     dumped = BuySessions(
         country_code="US", section="active", session_type="telethon", qty=2
     ).model_dump()
@@ -87,12 +90,9 @@ def test_enum_values_survive_model_dump():
     assert dumped["country_code"] == "us"
 
 
-def test_no_module_uses_version_gated_syntax():
+def test_no_module_uses_version_gated_syntax() -> None:
     """Compiles every module against the running interpreter -- catches a
     3.11+/3.12+ construct sneaking in below the declared floor."""
-
-    import compileall
-    import pathlib
 
     root = pathlib.Path(__file__).resolve().parent.parent / "WolfTg"
 

@@ -24,6 +24,8 @@ SCALAR_HINTS table in the CONFIGURATION block below. Everything after that
 block is generic.
 """
 
+from __future__ import annotations as _annotations
+
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -245,8 +247,11 @@ REQUIRED = object()  # sentinel: field has no default
 class Raw(str):
     """A default that is already Python source -- an enum member, say."""
 
+    __slots__ = ()
+
 
 def literal(value: Any) -> str:
+    """Render `value` as Python source; a `Raw` is taken as already being source."""
     return str(value) if isinstance(value, Raw) else repr(value)
 
 
@@ -256,7 +261,6 @@ def derive_model_name(path: str) -> str:
     `GetCountryInfo.result.buy_options.value` -> `_GetCountryInfoBuyOptions`
     `AvailableCountries.result|1.value.value` -> `_AvailableCountriesResultItem`
     """
-
     method, *rest = [re.sub(r"\|\d+$", "", part) for part in path.split(".")]
 
     # Trailing map-value hops mean "the thing inside this map" -- they carry no
@@ -285,7 +289,6 @@ def map_key_names(text: str) -> list[str]:
     than in `propertyNames`, outermost first. Reading them back is what lets a
     country-keyed map land on `RegionCode` instead of a bare `str`.
     """
-
     return dedupe(re.findall(r"\{(\w+):", text))
 
 
@@ -295,7 +298,6 @@ def tokens(expr: str) -> list[str]:
     Quoted text is blanked first: the members of a `Literal['buy', 'sell']`
     are data, and must not be mistaken for symbols needing an import.
     """
-
     return re.findall(r"[A-Za-z_][A-Za-z0-9_]*", _STRING_PATTERN.sub(" ", expr))
 
 
@@ -305,7 +307,6 @@ def optional(expr: str) -> str:
     `None | None` is a runtime `TypeError`, not a redundancy, so a bare `None`
     is returned as is.
     """
-
     if expr == NONE_TYPE or expr.endswith(f"{UNION_SEPARATOR}{NONE_TYPE}"):
         return expr
 
@@ -314,7 +315,6 @@ def optional(expr: str) -> str:
 
 def docstring(text: str, indent: str) -> str:
     """Render `text` as a docstring, escaping anything that would break out."""
-
     body = text.replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
     lines = body.split("\n")
 
@@ -328,13 +328,13 @@ def docstring(text: str, indent: str) -> str:
 
 
 def render_all(names: list[str]) -> str:
+    """Render an `__all__` tuple listing `names`, one per line."""
     body = "".join(f'    "{name}", \n' for name in names)
     return f"__all__ = (\n{body})"
 
 
 def base_exports(package: str) -> list[str]:
     """The `__all__` of a package's hand-written kept module, read not assumed."""
-
     path = DEST / package / f"{KEPT_MODULE}{PY_EXT}"
 
     if not path.exists():
@@ -346,19 +346,26 @@ def base_exports(package: str) -> list[str]:
         if not any(getattr(t, "id", None) == "__all__" for t in node.targets):
             continue
 
-        return [e.value for e in node.value.elts if isinstance(e, ast.Constant)]
+        if not isinstance(node.value, (ast.Tuple, ast.List)):
+            msg = f"{path}: __all__ must be a literal tuple or list"
+            raise TypeError(msg)
+
+        return [
+            e.value
+            for e in node.value.elts
+            if isinstance(e, ast.Constant) and isinstance(e.value, str)
+        ]
 
     return []
 
 
-def render_fields(fields: list["ModelField"], imports: "Imports") -> str:
+def render_fields(fields: list[ModelField], imports: Imports) -> str:
     """Render a field block, spacing out only the ones carrying a docstring.
 
     Bare `name: type` lines read better packed together; a documented field
     needs air around it so its docstring cannot be mistaken for belonging to
     the field below.
     """
-
     out = []
 
     for i, f in enumerate(fields):
@@ -384,17 +391,18 @@ class Imports:
     """
 
     def __init__(self, table: dict[str, tuple[str, str]], package: str) -> None:
+        """Resolve against `table` (symbol -> package, module) from inside `package`."""
         self.table = table
         self.package = package
         self._by_module: dict[str, set[str]] = {}
 
     def add(self, module: str, name: str) -> str:
+        """Import `name` from `module`, and return `name`."""
         self._by_module.setdefault(module, set()).add(name)
         return name
 
     def use(self, symbol: str) -> None:
         """Import `symbol` from wherever it is defined, if it needs importing."""
-
         if symbol in TYPING_NAMES:
             self.add(TYPING_MODULE, symbol)
 
@@ -409,10 +417,12 @@ class Imports:
             self.add(f".{module}" if package == self.package else f"..{package}", symbol)
 
     def use_expr(self, expr: str) -> None:
+        """Import every symbol the type expression `expr` mentions."""
         for symbol in tokens(expr):
             self.use(symbol)
 
     def render(self) -> str:
+        """Render the import lines: external ones first, then package-relative ones."""
         ranked = sorted(
             self._by_module.items(),
             key=lambda item: (
@@ -435,6 +445,8 @@ class Imports:
 
 @dataclass
 class ModelField:
+    """One field of a generated model or method."""
+
     name: str
     type_expr: str
     default: Any = REQUIRED
@@ -443,10 +455,12 @@ class ModelField:
 
     @property
     def signature(self) -> tuple:
+        """Name, type and rendered default -- what makes two fields the same."""
         default = literal(self.default) if self.default is not REQUIRED else None
         return (self.name, self.type_expr, default)
 
     def render(self, imports: Imports) -> str:
+        """Render the field line and its docstring, registering what it needs in `imports`."""
         imports.use_expr(self.type_expr)
         line = f"{INDENT}{self.name}: {self.type_expr}"
 
@@ -468,6 +482,8 @@ class ModelField:
 
 @dataclass
 class Enum:
+    """A titled enum, emitted as a StrEnum in the enums package."""
+
     name: str
     values: list[str]
     inline: tuple = ()
@@ -476,9 +492,11 @@ class Enum:
 
     @property
     def module(self) -> str:
+        """The module this unit is written to: its name in snake_case."""
         return to_snake_case(self.name)
 
     def render(self, imports: Imports) -> str:
+        """Render the enum class, registering what it needs in `imports`."""
         imports.add(ENUM_STDLIB_MODULE, ENUM_AUTO)
         imports.add(BASE_MODULE, ENUM_BASE)
 
@@ -488,6 +506,8 @@ class Enum:
 
 @dataclass
 class Model:
+    """An object shape, emitted as an ApiObject subclass."""
+
     name: str
     fields: list[ModelField]
     base: str = MODEL_BASE
@@ -501,13 +521,16 @@ class Model:
 
     @property
     def module(self) -> str:
+        """The module this unit is written to: its name in snake_case."""
         return to_snake_case(self.name)
 
     @property
     def signature(self) -> tuple:
+        """The signatures of every field, inherited ones included."""
         return tuple(f.signature for f in self.inherited + self.fields)
 
     def render(self, imports: Imports) -> str:
+        """Render the model class, registering what it needs in `imports`."""
         if self.base == MODEL_BASE:
             imports.add(BASE_MODULE, MODEL_BASE)
         else:
@@ -530,9 +553,11 @@ class Alias:
 
     @property
     def module(self) -> str:
+        """The module this unit is written to: its name in snake_case."""
         return to_snake_case(self.name)
 
     def render(self, imports: Imports) -> str:
+        """Render the alias, its doc as a comment, registering what it needs in `imports`."""
         imports.use_expr(self.expr)
         line = f"{self.name} = {self.expr}"
 
@@ -548,6 +573,8 @@ class Alias:
 
 @dataclass
 class Method:
+    """An API method, emitted as an ApiMethod subclass."""
+
     name: str
     verb: str
     returning: str
@@ -560,6 +587,7 @@ class Method:
 
     @property
     def module(self) -> str:
+        """The module this unit is written to: its name in snake_case."""
         return to_snake_case(self.name)
 
     def raises(self) -> str:
@@ -569,7 +597,6 @@ class Method:
         error generator uses, so every name here resolves to a real class in
         `WolfTg.errors`.
         """
-
         if not self.errors:
             return ""
 
@@ -589,6 +616,7 @@ class Method:
         return "\n".join(lines)
 
     def render(self, imports: Imports) -> str:
+        """Render the method class, registering what it needs in `imports`."""
         imports.add(BASE_MODULE, METHOD_BASE)
         imports.use(self.returning)
 
@@ -622,6 +650,7 @@ class Registry:
     """Every symbol emitted, de-duplicated."""
 
     def __init__(self) -> None:
+        """Start empty."""
         self.enums: dict[str, Enum] = {}
         self.models: list[Model] = []
         self.aliases: list[Alias] = []
@@ -629,14 +658,17 @@ class Registry:
         self._by_signature: dict[tuple, Model] = {}
 
     @property
-    def units(self) -> list:
+    def units(self) -> list[Enum | Model | Alias | Method]:
+        """Every unit, one generated module each."""
         return [*self.enums.values(), *self.models, *self.aliases, *self.methods]
 
     @property
     def enum_members(self) -> dict[str, list[str]]:
+        """The members of each named enum, by enum name."""
         return {e.name: e.values for e in self.enums.values()}
 
     def symbol_table(self) -> dict[str, tuple[str, str]]:
+        """Map every importable symbol to its (package, module), kept modules included."""
         table = {u.name: (u.package, u.module) for u in self.units}
 
         # Whatever the hand-written kept module of each package exports.
@@ -655,7 +687,6 @@ class Registry:
         appears; if it does not, the first one wins and the clash is reported
         rather than silently resolved.
         """
-
         if (existing := self.enums.get(name)) is not None:
             if existing.values != values:
                 print(f"  ! {name} at {path} has different members; keeping the first")
@@ -678,7 +709,6 @@ class Registry:
         Only public models take part: the anonymous ones live inside whichever
         file uses them, where a base from another module would not be in scope.
         """
-
         signature = tuple(f.signature for f in fields)
 
         if (twin := self._by_signature.get(signature)) is not None:
@@ -734,23 +764,25 @@ class TypeCompiler:
     """
 
     def __init__(self, registry: Registry, defs: dict[str, dict]) -> None:
+        """Register named shapes in `registry`, resolving `$ref`s against `defs`."""
         self.registry = registry
         self.defs = defs
         self._inline: list[Model] = []
 
     def take_inline(self) -> list[Model]:
         """The anonymous models met since the last call, innermost first."""
-
         collected, self._inline = self._inline, []
         return collected
 
     def compile(
         self, schema: dict, path: str, name: str = "", keys: tuple = (), depth: int = 0
     ) -> str:
-        """`path` locates the node, `name` is the property it was reached
-        through (for the scalar hints), and `keys`/`depth` carry the map key
-        names documented in an enclosing `x-variants`."""
+        """Compile a schema node into a type expression.
 
+        `path` locates the node, `name` is the property it was reached
+        through (for the scalar hints), and `keys`/`depth` carry the map key
+        names documented in an enclosing `x-variants`.
+        """
         # A node documenting its own map shape restarts the key trail.
         if variants := schema.get(VARIANTS_KEY):
             if found := map_key_names(variants):
@@ -795,7 +827,6 @@ class TypeCompiler:
         this one field accepts, and inlining them keeps a single-use set from
         becoming a public class nobody asked for.
         """
-
         values = schema[ENUM_KEY]
 
         if title := schema.get(TITLE_KEY):
@@ -830,7 +861,6 @@ class TypeCompiler:
         `dict[K, A] | dict[K, B]` is really "a map of K to either" -- saying it
         that way keeps the alternation on the leaf, where it belongs.
         """
-
         prefixes = {e.split(", ", 1)[0] for e in exprs}
 
         if len(prefixes) == 1 and all(e.startswith(f"{DICT_TYPE}[") for e in exprs):
@@ -864,6 +894,7 @@ class TypeCompiler:
     # --- model building ---
 
     def fields(self, schema: dict, path: str) -> list[ModelField]:
+        """Build the fields of an object schema, required ones first."""
         required = set(schema.get(REQUIRED_KEY, ()))
         fields = [
             self.field(
@@ -882,7 +913,6 @@ class TypeCompiler:
 
     def model(self, schema: dict, path: str, name: str) -> str:
         """Build a public result model, taking any anonymous models with it."""
-
         fields = self.fields(schema, path)
         return self.registry.model(name, fields, self.take_inline())
 
@@ -893,7 +923,6 @@ class TypeCompiler:
         alternative is a shared module per shape, which buries a two-field
         helper in a file of its own.
         """
-
         fields = self.fields(schema, path)
         signature = tuple(f.signature for f in fields)
 
@@ -905,6 +934,7 @@ class TypeCompiler:
         return model.name
 
     def field(self, name: str, schema: dict, type_expr: str, required: bool) -> ModelField:
+        """Build one field, giving an optional one its default."""
         constraints = {k: v for k, v in schema.items() if k in CONSTRAINTS}
         doc = schema.get(DESCRIPTION_KEY)
 
@@ -932,7 +962,6 @@ class TypeCompiler:
 
 def reset(package: str) -> None:
     """Clear a package of everything it did not write by hand."""
-
     folder = DEST / package
     folder.mkdir(parents=True, exist_ok=True)
 
@@ -944,11 +973,13 @@ def reset(package: str) -> None:
 
 
 def write(relative: str, *blocks: str) -> None:
+    """Write the non-empty `blocks` to `relative` under DEST, blank-line separated."""
     text = "\n\n".join(b for b in blocks if b).strip() + "\n"
     (DEST / relative).write_text(text, encoding=ENCODING)
 
 
-def emit_unit(unit, table: dict[str, tuple[str, str]]) -> None:
+def emit_unit(unit: Enum | Model | Alias | Method, table: dict[str, tuple[str, str]]) -> None:
+    """Write the module of one unit, its anonymous models included."""
     imports = Imports(table, unit.package)
 
     # Rendering is what discovers the imports, so it has to come first. The
@@ -973,7 +1004,6 @@ def emit_init(package: str, modules: list[str], exported: list[str]) -> None:
     models stay reachable for anyone who needs them without becoming part of
     `from WolfTg.types import *`.
     """
-
     write(
         f"{package}/{INIT_MODULE}{PY_EXT}",
         HEADER,
@@ -988,6 +1018,7 @@ def emit_init(package: str, modules: list[str], exported: list[str]) -> None:
 
 
 def build(source: dict) -> Registry:
+    """Compile every endpoint of the schema into a registry of units."""
     registry = Registry()
     compiler = TypeCompiler(registry, source.get(DEFS_KEY, {}))
 
@@ -1034,6 +1065,7 @@ def build(source: dict) -> Registry:
 
 
 def start() -> None:
+    """Regenerate the enums, types and methods packages from `source.json`."""
     source: dict = json.loads(SOURCE.read_text(encoding=ENCODING))
 
     print(f"compiling {len(source[ENDPOINTS_KEY])} methods from {SOURCE.name}")

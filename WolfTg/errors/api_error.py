@@ -1,3 +1,7 @@
+"""Base `ApiError` and the dispatch from an API error response to its exception class."""
+
+from __future__ import annotations as _annotations
+
 from typing import Any, ClassVar, TYPE_CHECKING
 
 from .exceptions.all import exceptions as exceptions_dict
@@ -15,6 +19,8 @@ if TYPE_CHECKING:
 
 
 class ApiError(Exception):
+    """Base class for errors returned by the WolfTg API."""
+
     ID = None
     CODE = None
     NAME = None
@@ -26,8 +32,13 @@ class ApiError(Exception):
         self,
         value: Any | None = None,
         method_name: str | None = None,
-    ):
+    ) -> None:
+        """Build the error message from the class metadata and the API value.
 
+        Args:
+            value: Value reported by the API, formatted into `MESSAGE`.
+            method_name: Name of the API method that caused the error.
+        """
         super().__init__(
             "WolfTg says: [{} {}] - {} {}".format(
                 self.CODE,
@@ -40,8 +51,15 @@ class ApiError(Exception):
         self.value = value if self.STORE_VALUE else None
 
     @staticmethod
-    def raise_it(error_code: int, response: "Response", method_name: str | None = None) -> Never:
+    def raise_it(error_code: int, response: Response, method_name: str | None = None) -> Never:
+        """Raise the exception class registered for `error_code` and the response `error_id`.
 
+        Falls back to the status code's generic exception for an unknown `error_id`,
+        and to `UnknownError` for an unknown status code.
+
+        Raises:
+            ApiError: Always; the subclass matching the error.
+        """
         error_message = response.message
 
         if error_code not in exceptions_dict:
@@ -66,15 +84,21 @@ class ApiError(Exception):
 
 
 class UnknownError(ApiError):
+    """Unexpected error: an unknown status code, or an unusable response (see subclasses)."""
+
     CODE = 520
     NAME = "Unknown error"
 
 
 class InvalidResponseError(UnknownError):
+    """The API response body is not valid JSON."""
+
     NAME = "Invalid Response"
 
 
 class ResponseValidationError(UnknownError):
+    """The API response does not match the expected response model."""
+
     NAME = "Response Validation Error"
 
 

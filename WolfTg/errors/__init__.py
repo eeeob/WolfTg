@@ -1,3 +1,5 @@
+"""Exceptions raised by WolfTg, generated per API error plus the hand-written base classes."""
+
 from .exceptions import *
 from .api_error import *
 

@@ -1,3 +1,5 @@
+"""Python SDK for the WolfTg API, with sync and async clients."""
+
 __version__ = "0.2.1"
 
 from .synchronous import *

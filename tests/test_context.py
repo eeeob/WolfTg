@@ -18,20 +18,26 @@ three different outcomes on reuse:
   are about to be mixed on the same instance), but the merge still happens.
 """
 
+from __future__ import annotations as _annotations
+
 import gc
 import warnings
-
-import pytest
+from typing import TYPE_CHECKING
 
 from WolfTg import Client, AsyncClient
 from WolfTg.methods import GetBalance
 from WolfTg.models import ApiConfig
 
+from .conftest import OK_BODY, FakeSession, rate_limited_body
+
+if TYPE_CHECKING:
+    from .conftest import AsyncFactory, SyncFactory
+
 
 # --- context merging -----------------------------------------------------
 
 
-def test_client_context_is_applied_to_method(sync_factory):
+def test_client_context_is_applied_to_method(sync_factory: SyncFactory) -> None:
     client = Client(api_key="K", session_factory=sync_factory(), context={"request_id": "abc"})
     method = GetBalance()
 
@@ -40,7 +46,7 @@ def test_client_context_is_applied_to_method(sync_factory):
     assert method.context == {"request_id": "abc"}
 
 
-def test_caller_context_wins_over_client_context(sync_factory):
+def test_caller_context_wins_over_client_context(sync_factory: SyncFactory) -> None:
     client = Client(
         api_key="K",
         session_factory=sync_factory(),
@@ -53,7 +59,7 @@ def test_caller_context_wins_over_client_context(sync_factory):
     assert method.context == {"request_id": "caller-set", "extra": "keep"}
 
 
-def test_client_without_context_leaves_caller_context_alone(sync_factory):
+def test_client_without_context_leaves_caller_context_alone(sync_factory: SyncFactory) -> None:
     client = Client(api_key="K", session_factory=sync_factory())
     method = GetBalance().with_ctx(mine="kept")
 
@@ -62,7 +68,7 @@ def test_client_without_context_leaves_caller_context_alone(sync_factory):
     assert method.context == {"mine": "kept"}
 
 
-def test_method_without_any_context_stays_empty(sync_factory):
+def test_method_without_any_context_stays_empty(sync_factory: SyncFactory) -> None:
     client = Client(api_key="K", session_factory=sync_factory())
     method = GetBalance()
 
@@ -71,7 +77,7 @@ def test_method_without_any_context_stays_empty(sync_factory):
     assert method.context is None
 
 
-def test_context_is_never_sent_over_the_wire():
+def test_context_is_never_sent_over_the_wire() -> None:
     """Context is local metadata for handlers -- it must not reach the API."""
 
     method = GetBalance().with_ctx(internal_secret="do-not-send")
@@ -81,7 +87,7 @@ def test_context_is_never_sent_over_the_wire():
     assert request.json_data == {}
 
 
-async def test_async_client_applies_context(async_factory):
+async def test_async_client_applies_context(async_factory: AsyncFactory) -> None:
     client = AsyncClient(api_key="K", session_factory=async_factory(), context={"tenant": "alpha"})
     method = GetBalance()
 
@@ -93,7 +99,7 @@ async def test_async_client_applies_context(async_factory):
 # --- user-facing with_ctx() warning ---------------------------------------
 
 
-def test_first_with_ctx_call_never_warns():
+def test_first_with_ctx_call_never_warns() -> None:
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         GetBalance().with_ctx(a=1)
@@ -101,7 +107,7 @@ def test_first_with_ctx_call_never_warns():
     assert caught == []
 
 
-def test_second_with_ctx_call_warns_and_still_merges():
+def test_second_with_ctx_call_warns_and_still_merges() -> None:
     method = GetBalance().with_ctx(a=1)
 
     with warnings.catch_warnings(record=True) as caught:
@@ -114,7 +120,9 @@ def test_second_with_ctx_call_warns_and_still_merges():
     assert method.context == {"a": 1, "b": 2}
 
 
-def test_first_with_ctx_call_never_warns_even_after_a_client_already_merged(sync_factory):
+def test_first_with_ctx_call_never_warns_even_after_a_client_already_merged(
+    sync_factory: SyncFactory,
+) -> None:
     """The warning tracks the USER's own repeated with_ctx calls specifically
     -- a client merging its context in first does not count as a "first use",
     so the user's very first with_ctx call still stays silent."""
@@ -131,7 +139,9 @@ def test_first_with_ctx_call_never_warns_even_after_a_client_already_merged(sync
     assert method.context == {"tenant": "alpha", "user_key": "mine"}
 
 
-def test_second_with_ctx_call_warns_even_with_a_client_merge_in_between(sync_factory):
+def test_second_with_ctx_call_warns_even_with_a_client_merge_in_between(
+    sync_factory: SyncFactory,
+) -> None:
     client = Client(api_key="K", session_factory=sync_factory(), context={"tenant": "alpha"})
     method = GetBalance().with_ctx(first="call")
     client(method)
@@ -146,7 +156,9 @@ def test_second_with_ctx_call_warns_even_with_a_client_merge_in_between(sync_fac
 # --- client-side silent refusal (per-client) ------------------------------
 
 
-def test_client_reinjecting_into_the_same_method_is_silently_refused(sync_factory):
+def test_client_reinjecting_into_the_same_method_is_silently_refused(
+    sync_factory: SyncFactory,
+) -> None:
     """No warning here -- reusing a shared "template" method on one client is
     a normal pattern, unlike the user explicitly calling with_ctx again."""
 
@@ -162,7 +174,7 @@ def test_client_reinjecting_into_the_same_method_is_silently_refused(sync_factor
     assert method.context == {"tenant": "alpha"}
 
 
-def test_refusal_is_scoped_per_client_not_global(sync_factory):
+def test_refusal_is_scoped_per_client_not_global(sync_factory: SyncFactory) -> None:
     """A different client reusing the same instance still gets its own first
     injection (its own bookkeeping is untouched) -- but that injection now
     carries a cross-client warning, covered separately below."""
@@ -183,7 +195,7 @@ def test_refusal_is_scoped_per_client_not_global(sync_factory):
     assert method.context == {"tenant": "alpha"}
 
 
-def test_reuse_on_a_client_with_no_context_is_a_pure_noop(sync_factory):
+def test_reuse_on_a_client_with_no_context_is_a_pure_noop(sync_factory: SyncFactory) -> None:
     client = Client(api_key="K", session_factory=sync_factory())
     method = GetBalance()
 
@@ -197,7 +209,7 @@ def test_reuse_on_a_client_with_no_context_is_a_pure_noop(sync_factory):
     assert method.context is None
 
 
-def test_reuse_call_still_succeeds_despite_the_refusal(sync_factory):
+def test_reuse_call_still_succeeds_despite_the_refusal(sync_factory: SyncFactory) -> None:
     client = Client(api_key="K", session_factory=sync_factory(), context={"x": 1})
     method = GetBalance()
     client(method)
@@ -207,12 +219,10 @@ def test_reuse_call_still_succeeds_despite_the_refusal(sync_factory):
     assert result.total == 1.0
 
 
-def test_internal_retries_do_not_trigger_client_refusal(sync_factory):
+def test_internal_retries_do_not_trigger_client_refusal(sync_factory: SyncFactory) -> None:
     """The refusal check is per client-level call, not per HTTP attempt --
     the retry loop reusing the instance internally must merge exactly once
     and keep retrying normally."""
-
-    from .conftest import OK_BODY, rate_limited_body
 
     client = Client(
         api_key="K",
@@ -227,17 +237,18 @@ def test_internal_retries_do_not_trigger_client_refusal(sync_factory):
     result = client(GetBalance())
 
     assert result.total == 1.0
+    assert isinstance(client.session, FakeSession)
     assert client.session.calls == 2
 
 
-def test_fresh_instances_are_always_accepted_without_refusal(sync_factory):
+def test_fresh_instances_are_always_accepted_without_refusal(sync_factory: SyncFactory) -> None:
     client = Client(api_key="K", session_factory=sync_factory(), context={"x": 1})
 
     for _ in range(3):
         assert client(GetBalance()).total == 1.0
 
 
-async def test_client_refusal_applies_to_async_client_too(async_factory):
+async def test_client_refusal_applies_to_async_client_too(async_factory: AsyncFactory) -> None:
     client = AsyncClient(api_key="K", session_factory=async_factory(), context={"tenant": "a"})
     method = GetBalance()
 
@@ -250,7 +261,9 @@ async def test_client_refusal_applies_to_async_client_too(async_factory):
     assert method.context == {"tenant": "a"}
 
 
-async def test_sync_and_async_clients_each_get_their_own_shot(sync_factory, async_factory):
+async def test_sync_and_async_clients_each_get_their_own_shot(
+    sync_factory: SyncFactory, async_factory: AsyncFactory
+) -> None:
     """Each client's own bookkeeping lets its first merge through; the
     cross-client warning still fires since it's a *different* client."""
 
@@ -270,7 +283,7 @@ async def test_sync_and_async_clients_each_get_their_own_shot(sync_factory, asyn
 # instance) ------------------------------------------------------------
 
 
-def test_second_distinct_client_merging_warns(sync_factory):
+def test_second_distinct_client_merging_warns(sync_factory: SyncFactory) -> None:
     alpha = Client(api_key="A", session_factory=sync_factory(), context={"tenant": "alpha"})
     beta = Client(api_key="B", session_factory=sync_factory(), context={"tenant": "beta"})
     method = GetBalance()
@@ -286,7 +299,7 @@ def test_second_distinct_client_merging_warns(sync_factory):
         assert "GetBalance" in str(caught[0].message)
 
 
-def test_third_distinct_client_warns_again(sync_factory):
+def test_third_distinct_client_warns_again(sync_factory: SyncFactory) -> None:
     one = Client(api_key="1", session_factory=sync_factory(), context={"x": 1})
     two = Client(api_key="2", session_factory=sync_factory(), context={"x": 2})
     three = Client(api_key="3", session_factory=sync_factory(), context={"x": 3})
@@ -301,7 +314,9 @@ def test_third_distinct_client_warns_again(sync_factory):
     assert len(caught) == 2
 
 
-def test_same_client_reused_after_a_second_client_does_not_rewarn(sync_factory):
+def test_same_client_reused_after_a_second_client_does_not_rewarn(
+    sync_factory: SyncFactory,
+) -> None:
     """The cross-client flag only cares about *some other* client having
     already merged -- the originating client's own repeats stay silent."""
 
@@ -319,7 +334,9 @@ def test_same_client_reused_after_a_second_client_does_not_rewarn(sync_factory):
         assert len(caught) == 1
 
 
-def test_no_cross_client_warning_when_second_client_has_no_context(sync_factory):
+def test_no_cross_client_warning_when_second_client_has_no_context(
+    sync_factory: SyncFactory,
+) -> None:
     """Nothing is merged if the client has no context configured, so there is
     nothing to warn about."""
 
@@ -335,7 +352,9 @@ def test_no_cross_client_warning_when_second_client_has_no_context(sync_factory)
     assert caught == []
 
 
-async def test_cross_client_warning_between_sync_and_async(sync_factory, async_factory):
+async def test_cross_client_warning_between_sync_and_async(
+    sync_factory: SyncFactory, async_factory: AsyncFactory
+) -> None:
     sync_client = Client(api_key="K", session_factory=sync_factory(), context={"x": 1})
     async_client = AsyncClient(api_key="K", session_factory=async_factory(), context={"y": 2})
     method = GetBalance()
@@ -351,12 +370,12 @@ async def test_cross_client_warning_between_sync_and_async(sync_factory, async_f
 # --- per-client weakref bookkeeping ----------------------------------------
 
 
-def test_tracking_entry_is_garbage_collected_with_the_method(sync_factory):
+def test_tracking_entry_is_garbage_collected_with_the_method(sync_factory: SyncFactory) -> None:
     client = Client(api_key="K", session_factory=sync_factory(), context={"x": 1})
     method = GetBalance()
     client(method)
 
-    tracked_ids = client._BaseClient__ctx_applied_ids
+    tracked_ids = vars(client)["_BaseClient__ctx_applied_ids"]
     method_id = id(method)
     assert method_id in tracked_ids
 
@@ -366,8 +385,9 @@ def test_tracking_entry_is_garbage_collected_with_the_method(sync_factory):
     assert method_id not in tracked_ids
 
 
-def test_each_client_instance_has_its_own_tracking_dict(sync_factory):
+def test_each_client_instance_has_its_own_tracking_dict(sync_factory: SyncFactory) -> None:
     alpha = Client(api_key="A", session_factory=sync_factory(), context={"tenant": "alpha"})
     beta = Client(api_key="B", session_factory=sync_factory(), context={"tenant": "beta"})
 
-    assert alpha._BaseClient__ctx_applied_ids is not beta._BaseClient__ctx_applied_ids
+    tracked_attr = "_BaseClient__ctx_applied_ids"
+    assert vars(alpha)[tracked_attr] is not vars(beta)[tracked_attr]

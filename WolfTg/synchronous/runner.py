@@ -1,10 +1,16 @@
-from typing import TypeVar
-from collections.abc import Awaitable
+"""Background event loop that runs async error handlers for the synchronous client."""
+
+from __future__ import annotations as _annotations
+
+from typing import TypeVar, TYPE_CHECKING, cast
 
 from pytrove import run_awaitable_sync
 
 import asyncio
 import threading
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable
 
 
 T = TypeVar("T")
@@ -19,6 +25,7 @@ class AwaitableRunner:
     """
 
     def __init__(self, timeout: float | None = None) -> None:
+        """Create a runner whose `run()` waits at most `timeout` seconds (None: no limit)."""
         self.timeout = timeout
         self._cond = threading.Condition()
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -28,18 +35,26 @@ class AwaitableRunner:
 
     @property
     def running(self) -> bool:
+        """Whether the event loop is running."""
         loop = self._loop
         return loop is not None and loop.is_running()
 
     @property
     def closed(self) -> bool:
+        """Whether `close()` was called."""
         return self._closed
 
     def run(self, awaitable: Awaitable[T]) -> T:
+        """Run `awaitable` on the runner's event loop and return its result.
+
+        Raises:
+            RuntimeError: The runner is closed, or it is called from the loop's own thread.
+        """
         with self._cond:
             if self._closed:
                 _close(awaitable)
-                raise RuntimeError("AwaitableRunner is closed")
+                msg = "AwaitableRunner is closed"
+                raise RuntimeError(msg)
 
             loop = self._loop or self._start()
             self._in_flight += 1
@@ -59,9 +74,10 @@ class AwaitableRunner:
         if exc is not None:
             raise exc
 
-        return result  # type: ignore[return-value]
+        return cast("T", result)
 
     def close(self) -> None:
+        """Stop the event loop after pending runs finish; later calls do nothing."""
         with self._cond:
             if self._closed:
                 return

@@ -5,8 +5,11 @@ helpers to pytrove's to_snake_case/to_pascal_case/dedupe: any change in how
 pytrove names things shows up here as a diff against the committed tree.
 """
 
+from __future__ import annotations as _annotations
+
 import importlib.util
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -21,15 +24,16 @@ def _load() -> Any:
     spec = importlib.util.spec_from_file_location("wolftg_schema_compiler", COMPILER)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 
 
-def _generate():
+def _generate() -> tuple[Any, dict[str, str]]:
     """Everything the generator would write, as {relative path: text}; nothing touches disk."""
 
     gen = _load()
-    out = {}
+    out: dict[str, str] = {}
 
     gen.reset = lambda package: None
     gen.write = lambda relative, *blocks: out.__setitem__(
@@ -59,7 +63,7 @@ GEN, OUT = _generate()
 # --- whole output -----------------------------------------------------------
 
 
-def test_generator_reproduces_the_committed_tree():
+def test_generator_reproduces_the_committed_tree() -> None:
     assert OUT, "generator produced nothing"
 
     mismatched = [
@@ -70,7 +74,7 @@ def test_generator_reproduces_the_committed_tree():
     assert mismatched == []
 
 
-def test_every_committed_generated_module_is_still_produced():
+def test_every_committed_generated_module_is_still_produced() -> None:
     committed = {
         f"{package}/{path.name}"
         for package in GEN.PACKAGES
@@ -94,7 +98,7 @@ def test_every_committed_generated_module_is_still_produced():
         ("_Private", "_private"),
     ],
 )
-def test_module_names(name, module):
+def test_module_names(name: str, module: str) -> None:
     assert to_snake_case(name) == module
 
 
@@ -108,11 +112,11 @@ def test_module_names(name, module):
         ("getCountryInfo", "GetCountryInfo"),
     ],
 )
-def test_class_names(text, class_name):
+def test_class_names(text: str, class_name: str) -> None:
     assert to_pascal_case(text) == class_name
 
 
-def test_map_key_names_keep_first_seen_order():
+def test_map_key_names_keep_first_seen_order() -> None:
     assert GEN.map_key_names("{section: {country_code: {section: price}}}") == [
         "section",
         "country_code",

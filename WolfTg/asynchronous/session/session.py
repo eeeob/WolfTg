@@ -1,17 +1,21 @@
-from typing import TYPE_CHECKING
+"""`AsyncIoSession`: the asyncio retry loop shared by async transports."""
 
-from pytrove.typings import Number
+from __future__ import annotations as _annotations
+
+from typing import TYPE_CHECKING, Any, cast
+
 from ...errors import TooManyRequests
-from ...methods import ApiMethod
-from ...types import ApiType
 from ...base_session import BaseSession
 
-from pytrove import to_coroutine, to_thread
+from pytrove import to_thread
 
 import asyncio
 import logging
 
 if TYPE_CHECKING:
+    from pytrove.typings import Number
+    from ...methods import ApiMethod, Response
+    from ...types import ApiType
     from ..client import AsyncClient
 
 
@@ -19,11 +23,20 @@ log = logging.getLogger(__name__)
 
 
 class AsyncIoSession(BaseSession["AsyncClient"]):
+    """Base for async transports; subclasses implement `make_request`."""
+
+    client: AsyncClient
+
     if TYPE_CHECKING:
-        check_response = to_coroutine(BaseSession._parse_and_validate_response)
+
+        async def check_response(
+            self, method: ApiMethod[ApiType], status_code: int, content: str
+        ) -> Response[ApiType]:
+            """Parse and validate a raw response in a worker thread."""
     else:
 
-        async def check_response(self, *args, **kw):
+        async def check_response(self, *args: Any, **kw: Any) -> Response[Any]:
+            """Parse and validate a raw response in a worker thread."""
             return await to_thread(self._parse_and_validate_response, *args, log_exc=False, **kw)
 
     async def __call__(
@@ -33,7 +46,12 @@ class AsyncIoSession(BaseSession["AsyncClient"]):
         timeout: Number | None = None,
         sleep_threshold: Number | None = None,
     ) -> ApiType:
+        """Send `api_method`, retrying on timeouts and short rate limits.
 
+        Raises:
+            TooManyRequests: The server asked to wait longer than `sleep_threshold`.
+            TimeoutError: Every attempt timed out.
+        """
         retries, sleep_threshold, req_data = self._resolve_call_params(
             api_method, retries, sleep_threshold
         )
@@ -50,11 +68,12 @@ class AsyncIoSession(BaseSession["AsyncClient"]):
                 continue
 
             try:
-                return (await self.check_response(api_method, status_code, content)).result
+                response = await self.check_response(api_method, status_code, content)
+                return cast("ApiType", response.result)
             except TooManyRequests as e:
                 retry_after = e.value
 
-                if retry_after > sleep_threshold:
+                if retry_after is None or retry_after > sleep_threshold:
                     raise
 
                 log.warning(
@@ -66,10 +85,11 @@ class AsyncIoSession(BaseSession["AsyncClient"]):
                 )
                 await asyncio.sleep(retry_after)
 
-        raise TimeoutError(f"Failed after {retries} retries for {req_data}")
+        msg = f"Failed after {retries} retries for {req_data}"
+        raise TimeoutError(msg)
 
     async def start(self) -> None:
-        pass
+        """Open transport resources (no-op by default)."""
 
     async def stop(self) -> None:
-        pass
+        """Release transport resources (no-op by default)."""

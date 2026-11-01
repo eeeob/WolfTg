@@ -1,3 +1,6 @@
+"""Generate `WolfTg/errors/exceptions/` from the API's error dump in `source.json`."""
+
+from __future__ import annotations as _annotations
 from pathlib import Path
 
 import json
@@ -44,10 +47,12 @@ class {name}({base_name}):
 
 
 def screaming_to_pascal(name: str) -> str:
+    """Turn a SCREAMING_SNAKE error id into a PascalCase class name."""
     return "".join(word.capitalize() for word in name.split("_"))
 
 
 def start() -> None:
+    """Rewrite the exceptions package: one module per status code, plus `all.py`."""
     shutil.rmtree(DEST, ignore_errors=True)
     DEST.mkdir()
 
@@ -72,7 +77,7 @@ def start() -> None:
         init_all_text += f"    *{module_name}.__all__, \n"
 
         module_text = AUTO_GENERATED_TEMPLATE + "\n\n"
-        module_text += BASE_CLASS_TEMPLATE.format_map(dict(name=base_name, code=code)) + "\n\n"
+        module_text += BASE_CLASS_TEMPLATE.format_map({"name": base_name, "code": code}) + "\n\n"
 
         module_all_text = "__all__ = (\n"
         module_all_text += f'    "{base_name}", \n'

@@ -1,22 +1,28 @@
-from typing import TYPE_CHECKING
+"""Base synchronous session with the retry and rate-limit loop."""
 
-from pytrove.typings import Number
+from __future__ import annotations as _annotations
+
+from typing import TYPE_CHECKING, cast
+
 from ...errors import TooManyRequests
-from ...methods import ApiMethod
-from ...types import ApiType
 from ...base_session import BaseSession
 
 import time
 import logging
 
 if TYPE_CHECKING:
-    from ..client import Client
+    from ...methods import ApiMethod
+    from pytrove.typings import Number
+    from ...types import ApiType
+    from ..client import Client  # noqa: F401 -- used only by the string base BaseSession["Client"]
 
 
 log = logging.getLogger(__name__)
 
 
 class Session(BaseSession["Client"]):
+    """Base synchronous session; subclasses implement `make_request` and the lifecycle."""
+
     check_response = BaseSession._parse_and_validate_response
 
     def __call__(
@@ -26,7 +32,13 @@ class Session(BaseSession["Client"]):
         timeout: Number | None = None,
         sleep_threshold: Number | None = None,
     ) -> ApiType:
+        """Send `api_method`, retrying on timeouts and short rate limits.
 
+        Raises:
+            ApiError: The API returned an error, including `TooManyRequests` whose wait
+                exceeds `sleep_threshold`.
+            TimeoutError: Every attempt timed out.
+        """
         retries, sleep_threshold, req_data = self._resolve_call_params(
             api_method, retries, sleep_threshold
         )
@@ -43,7 +55,7 @@ class Session(BaseSession["Client"]):
                 continue
 
             try:
-                return self.check_response(api_method, status_code, content).result
+                return cast("ApiType", self.check_response(api_method, status_code, content).result)
             except TooManyRequests as e:
                 retry_after = e.value
 
@@ -59,10 +71,11 @@ class Session(BaseSession["Client"]):
                 )
                 time.sleep(retry_after)
 
-        raise TimeoutError(f"Failed after {retries} retries for {req_data}")
+        msg = f"Failed after {retries} retries for {req_data}"
+        raise TimeoutError(msg)
 
     def start(self) -> None:
-        pass
+        """Start the session; the base session needs no setup."""
 
     def stop(self) -> None:
-        pass
+        """Stop the session; the base session holds no resources."""

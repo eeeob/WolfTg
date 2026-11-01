@@ -1,9 +1,11 @@
+"""`BaseClient`: logic shared by `Client` and `AsyncClient`, plus error-handler types."""
+
+from __future__ import annotations as _annotations
+
 from weakref import WeakValueDictionary
 
 from abc import ABC
 from typing import Any, Generic, TypeVar, Union, TypeAlias, TYPE_CHECKING
-from collections.abc import Iterable
-
 from pytrove.typings import MaybeCoroutineCallable
 from pytrove import validation
 from .methods import ApiMethod
@@ -11,6 +13,8 @@ from .models import ApiConfig, api_config
 
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from .base_session import BaseSession
     from .asynchronous import AsyncClient
     from .synchronous import Client
@@ -36,7 +40,7 @@ class BaseClient(ABC, Generic[SessionT]):
         context: dict[str, Any] | None = None,
         error_handlers: ErrorHandlersArg | None = None,
     ) -> None:
-
+        """Store the key, config, session, context and error handlers."""
         self.config = config
         self.session: SessionT = session
 
@@ -74,7 +78,6 @@ class BaseClient(ABC, Generic[SessionT]):
         method) or an already-nested `{exc_type: {method_type: handler}}`
         mapping, and normalizes both into the latter shape.
         """
-
         return {
             exc_type: (
                 dict(value)
@@ -93,10 +96,12 @@ class BaseClient(ABC, Generic[SessionT]):
 
     @property
     def api_key(self) -> str:
+        """The API key sent with every request."""
         return self.__api_key
 
     @property
     def context(self) -> dict[str, Any]:
+        """Default values merged into every method sent by this client."""
         return self.__context
 
     def add_error_handler(
@@ -113,7 +118,6 @@ class BaseClient(ABC, Generic[SessionT]):
         through to a method-less handler registered for the same (or a
         parent) exception type, if any.
         """
-
         bucket = self.error_handlers.setdefault(exc_type, {})
 
         if methods is None:
@@ -135,7 +139,6 @@ class BaseClient(ABC, Generic[SessionT]):
         class in the MRO -- it's how a single call's one-off handlers take
         priority over the client's own, without replacing them outright.
         """
-
         if not self.error_handlers and not extra:
             return None
 

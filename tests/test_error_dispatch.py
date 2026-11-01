@@ -1,3 +1,7 @@
+from __future__ import annotations as _annotations
+
+from typing import TYPE_CHECKING
+
 import pytest
 
 from WolfTg.errors import exceptions
@@ -5,13 +9,18 @@ from WolfTg.errors.api_error import ApiError, UnknownError
 from WolfTg.errors.exceptions.all import exceptions as exceptions_dict
 from WolfTg.methods import Response
 
+if TYPE_CHECKING:
+    from pydantic import JsonValue
 
-def _make_response(error_id, message="boom", error_value=None):
+
+def _make_response(
+    error_id: str, message: str = "boom", error_value: JsonValue | None = None
+) -> Response:
     return Response(ok=False, error_id=error_id, error_value=error_value, message=message)
 
 
 @pytest.mark.parametrize("status_code", list(exceptions_dict))
-def test_fallback_class_is_raised_and_importable(status_code):
+def test_fallback_class_is_raised_and_importable(status_code: int) -> None:
     fallback_name = exceptions_dict[status_code]["_"]
 
     fallback_cls = getattr(exceptions, fallback_name)
@@ -23,7 +32,7 @@ def test_fallback_class_is_raised_and_importable(status_code):
 
 # A handful of message templates expect a dict-shaped `value` (e.g. "{value[attempts]}").
 # Supply one so the test exercises class resolution, not message formatting.
-_DICT_VALUE_ERROR_IDS = {
+_DICT_VALUE_ERROR_IDS: dict[str, JsonValue] = {
     "INVALID_VERIFICATION_CODE": {"attempts": 1, "seconds": 30},
     "INVALID_PASSWORD": {"attempts": 1, "seconds": 30, "hint": "hint"},
     "CHANGED_PASSWORD": {"attempts": 1, "seconds": 30, "hint": "hint"},
@@ -40,7 +49,7 @@ _DICT_VALUE_ERROR_IDS = {
         if error_id != "_"
     ],
 )
-def test_known_error_id_resolves_to_concrete_class(status_code, error_id):
+def test_known_error_id_resolves_to_concrete_class(status_code: int, error_id: str) -> None:
     concrete_name = exceptions_dict[status_code][error_id]
     concrete_cls = getattr(exceptions, concrete_name)
 
@@ -52,12 +61,12 @@ def test_known_error_id_resolves_to_concrete_class(status_code, error_id):
         )
 
 
-def test_unknown_status_code_raises_unknown_error():
+def test_unknown_status_code_raises_unknown_error() -> None:
     with pytest.raises(UnknownError):
         ApiError.raise_it(418, _make_response("X"), "SomeMethod")
 
 
-def test_error_message_contains_method_name():
+def test_error_message_contains_method_name() -> None:
     with pytest.raises(ApiError) as exc_info:
         ApiError.raise_it(400, _make_response("INVALID_SECTION"), "BuySessions")
 

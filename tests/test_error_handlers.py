@@ -4,22 +4,30 @@ Handlers are side-effect hooks: they run, then the original error propagates
 regardless. A handler must never swallow, replace, or mask that error.
 """
 
+from __future__ import annotations as _annotations
+
 import asyncio
+from typing import TYPE_CHECKING, Any, NoReturn
 
 import pytest
 
 from WolfTg import Client, AsyncClient
-from WolfTg.methods import GetBalance
+from WolfTg.methods import AvailableCountries, GetBalance
 from WolfTg.errors import ApiError, BadRequest, InvalidUserId, TooManyRequests
 
 from .conftest import ERR_BODY
 
+if TYPE_CHECKING:
+    from WolfTg.methods import ApiMethod
 
-def _sync_client(sync_factory, **kw):
+    from .conftest import AsyncFactory, SyncFactory
+
+
+def _sync_client(sync_factory: SyncFactory, **kw: Any) -> Client:
     return Client(api_key="K", session_factory=sync_factory(responses=[(400, ERR_BODY)]), **kw)
 
 
-def _async_client(async_factory, **kw):
+def _async_client(async_factory: AsyncFactory, **kw: Any) -> AsyncClient:
     return AsyncClient(
         api_key="K", session_factory=async_factory(responses=[(400, ERR_BODY)]), **kw
     )
@@ -28,7 +36,7 @@ def _async_client(async_factory, **kw):
 # --- dispatch ------------------------------------------------------------
 
 
-def test_handler_receives_error_client_and_method(sync_factory):
+def test_handler_receives_error_client_and_method(sync_factory: SyncFactory) -> None:
     seen = []
     client = _sync_client(sync_factory, error_handlers={BadRequest: lambda *a: seen.append(a)})
     method = GetBalance()
@@ -42,7 +50,7 @@ def test_handler_receives_error_client_and_method(sync_factory):
     assert passed_method is method
 
 
-def test_most_specific_handler_wins_over_base_class(sync_factory):
+def test_most_specific_handler_wins_over_base_class(sync_factory: SyncFactory) -> None:
     fired = []
     body = '{"ok": false, "error_id": "INVALID_USER_ID", "message": "bad", "error_value": "x"}'
     client = Client(
@@ -61,7 +69,7 @@ def test_most_specific_handler_wins_over_base_class(sync_factory):
     assert fired == ["InvalidUserId"]
 
 
-def test_base_class_handler_catches_subclass(sync_factory):
+def test_base_class_handler_catches_subclass(sync_factory: SyncFactory) -> None:
     fired = []
     client = _sync_client(sync_factory, error_handlers={ApiError: lambda *a: fired.append(1)})
 
@@ -71,7 +79,7 @@ def test_base_class_handler_catches_subclass(sync_factory):
     assert fired == [1]
 
 
-def test_non_matching_handler_is_not_invoked(sync_factory):
+def test_non_matching_handler_is_not_invoked(sync_factory: SyncFactory) -> None:
     fired = []
     client = _sync_client(
         sync_factory, error_handlers={TooManyRequests: lambda *a: fired.append(1)}
@@ -83,7 +91,7 @@ def test_non_matching_handler_is_not_invoked(sync_factory):
     assert fired == []
 
 
-def test_handlers_apply_to_non_api_exceptions_too(sync_factory):
+def test_handlers_apply_to_non_api_exceptions_too(sync_factory: SyncFactory) -> None:
     """Handlers key on any Exception, not just ApiError."""
 
     fired = []
@@ -99,7 +107,7 @@ def test_handlers_apply_to_non_api_exceptions_too(sync_factory):
     assert fired == [1]
 
 
-def test_add_error_handler_registers_after_construction(sync_factory):
+def test_add_error_handler_registers_after_construction(sync_factory: SyncFactory) -> None:
     fired = []
     client = _sync_client(sync_factory)
     client.add_error_handler(ApiError, lambda *a: fired.append(1))
@@ -110,7 +118,7 @@ def test_add_error_handler_registers_after_construction(sync_factory):
     assert fired == [1]
 
 
-def test_no_handlers_registered_is_a_clean_passthrough(sync_factory):
+def test_no_handlers_registered_is_a_clean_passthrough(sync_factory: SyncFactory) -> None:
     client = _sync_client(sync_factory)
 
     with pytest.raises(BadRequest):
@@ -120,7 +128,7 @@ def test_no_handlers_registered_is_a_clean_passthrough(sync_factory):
 # --- method-scoped handlers ------------------------------------------------
 
 
-def test_method_scoped_handler_fires_for_its_method(sync_factory):
+def test_method_scoped_handler_fires_for_its_method(sync_factory: SyncFactory) -> None:
     fired = []
     client = _sync_client(sync_factory)
     client.add_error_handler(BadRequest, lambda *a: fired.append(1), methods=[GetBalance])
@@ -131,9 +139,7 @@ def test_method_scoped_handler_fires_for_its_method(sync_factory):
     assert fired == [1]
 
 
-def test_method_scoped_handler_does_not_fire_for_other_methods(sync_factory):
-    from WolfTg.methods import AvailableCountries
-
+def test_method_scoped_handler_does_not_fire_for_other_methods(sync_factory: SyncFactory) -> None:
     fired = []
     client = _sync_client(sync_factory)
     client.add_error_handler(BadRequest, lambda *a: fired.append(1), methods=[AvailableCountries])
@@ -144,7 +150,7 @@ def test_method_scoped_handler_does_not_fire_for_other_methods(sync_factory):
     assert fired == []
 
 
-def test_method_scoped_handler_wins_over_method_less_handler(sync_factory):
+def test_method_scoped_handler_wins_over_method_less_handler(sync_factory: SyncFactory) -> None:
     fired = []
     client = Client(
         api_key="K",
@@ -159,9 +165,7 @@ def test_method_scoped_handler_wins_over_method_less_handler(sync_factory):
     assert fired == ["scoped"]
 
 
-def test_method_less_handler_still_catches_a_different_method(sync_factory):
-    from WolfTg.methods import AvailableCountries
-
+def test_method_less_handler_still_catches_a_different_method(sync_factory: SyncFactory) -> None:
     fired = []
     client = Client(
         api_key="K",
@@ -181,9 +185,10 @@ def test_method_less_handler_still_catches_a_different_method(sync_factory):
 # --- isolation -----------------------------------------------------------
 
 
-def test_handler_exception_does_not_mask_the_original_error(sync_factory):
-    def exploding(error, client, method):
-        raise RuntimeError("handler exploded")
+def test_handler_exception_does_not_mask_the_original_error(sync_factory: SyncFactory) -> None:
+    def exploding(error: Exception, client: Client | AsyncClient, method: ApiMethod) -> NoReturn:
+        msg = "handler exploded"
+        raise RuntimeError(msg)
 
     client = _sync_client(sync_factory, error_handlers={BadRequest: exploding})
 
@@ -191,9 +196,12 @@ def test_handler_exception_does_not_mask_the_original_error(sync_factory):
         client(GetBalance())
 
 
-async def test_async_handler_exception_does_not_mask_original(async_factory):
-    async def exploding(error, client, method):
-        raise RuntimeError("handler exploded")
+async def test_async_handler_exception_does_not_mask_original(async_factory: AsyncFactory) -> None:
+    async def exploding(
+        error: Exception, client: Client | AsyncClient, method: ApiMethod
+    ) -> NoReturn:
+        msg = "handler exploded"
+        raise RuntimeError(msg)
 
     client = _async_client(async_factory, error_handlers={BadRequest: exploding})
 
@@ -201,7 +209,7 @@ async def test_async_handler_exception_does_not_mask_original(async_factory):
         await client(GetBalance())
 
 
-def test_successful_call_never_invokes_a_handler(sync_factory):
+def test_successful_call_never_invokes_a_handler(sync_factory: SyncFactory) -> None:
     fired = []
     client = Client(
         api_key="K",
@@ -217,7 +225,7 @@ def test_successful_call_never_invokes_a_handler(sync_factory):
 # --- sync/async interop --------------------------------------------------
 
 
-def test_sync_client_runs_a_sync_handler(sync_factory):
+def test_sync_client_runs_a_sync_handler(sync_factory: SyncFactory) -> None:
     fired = []
     client = _sync_client(sync_factory, error_handlers={BadRequest: lambda *a: fired.append(1)})
 
@@ -227,10 +235,10 @@ def test_sync_client_runs_a_sync_handler(sync_factory):
     assert fired == [1]
 
 
-def test_sync_client_runs_an_async_handler(sync_factory):
+def test_sync_client_runs_an_async_handler(sync_factory: SyncFactory) -> None:
     fired = []
 
-    async def handler(error, client, method):
+    async def handler(error: Exception, client: Client | AsyncClient, method: ApiMethod) -> None:
         fired.append(1)
 
     client = _sync_client(sync_factory, error_handlers={BadRequest: handler})
@@ -241,7 +249,7 @@ def test_sync_client_runs_an_async_handler(sync_factory):
     assert fired == [1]
 
 
-async def test_async_client_runs_a_sync_handler(async_factory):
+async def test_async_client_runs_a_sync_handler(async_factory: AsyncFactory) -> None:
     fired = []
     client = _async_client(async_factory, error_handlers={BadRequest: lambda *a: fired.append(1)})
 
@@ -251,10 +259,10 @@ async def test_async_client_runs_a_sync_handler(async_factory):
     assert fired == [1]
 
 
-async def test_async_client_runs_an_async_handler(async_factory):
+async def test_async_client_runs_an_async_handler(async_factory: AsyncFactory) -> None:
     fired = []
 
-    async def handler(error, client, method):
+    async def handler(error: Exception, client: Client | AsyncClient, method: ApiMethod) -> None:
         fired.append(1)
 
     client = _async_client(async_factory, error_handlers={BadRequest: handler})
@@ -268,17 +276,19 @@ async def test_async_client_runs_an_async_handler(async_factory):
 # --- awaitable runner ----------------------------------------------------
 
 
-def test_async_handler_from_sync_client_inside_running_loop_needs_runner(sync_factory):
+def test_async_handler_from_sync_client_inside_running_loop_needs_runner(
+    sync_factory: SyncFactory,
+) -> None:
     """Without a runner, an async handler cannot be driven from inside an
     already-running loop (asyncio.run would deadlock), so it is skipped and
     logged. `use_awaitable_runner=True` is the supported remedy."""
 
     fired = []
 
-    async def handler(error, client, method):
+    async def handler(error: Exception, client: Client | AsyncClient, method: ApiMethod) -> None:
         fired.append(1)
 
-    async def main():
+    async def main() -> list[int]:
         client = _sync_client(sync_factory, error_handlers={BadRequest: handler})
         with pytest.raises(BadRequest):
             client(GetBalance())
@@ -287,13 +297,15 @@ def test_async_handler_from_sync_client_inside_running_loop_needs_runner(sync_fa
     assert asyncio.run(main()) == []
 
 
-def test_awaitable_runner_drives_async_handler_inside_running_loop(sync_factory):
+def test_awaitable_runner_drives_async_handler_inside_running_loop(
+    sync_factory: SyncFactory,
+) -> None:
     fired = []
 
-    async def handler(error, client, method):
+    async def handler(error: Exception, client: Client | AsyncClient, method: ApiMethod) -> None:
         fired.append(1)
 
-    async def main():
+    async def main() -> list[int]:
         with _sync_client(
             sync_factory, error_handlers={BadRequest: handler}, use_awaitable_runner=True
         ) as client:
@@ -304,7 +316,7 @@ def test_awaitable_runner_drives_async_handler_inside_running_loop(sync_factory)
     assert asyncio.run(main()) == [1]
 
 
-def test_runner_is_created_on_start_and_closed_on_stop(sync_factory):
+def test_runner_is_created_on_start_and_closed_on_stop(sync_factory: SyncFactory) -> None:
     client = _sync_client(sync_factory, use_awaitable_runner=True)
     assert client._awaitable_runner is None
 
@@ -317,7 +329,7 @@ def test_runner_is_created_on_start_and_closed_on_stop(sync_factory):
     assert not runner.running
 
 
-def test_restart_creates_a_fresh_runner(sync_factory):
+def test_restart_creates_a_fresh_runner(sync_factory: SyncFactory) -> None:
     client = _sync_client(sync_factory, use_awaitable_runner=True)
 
     client.start()
@@ -331,7 +343,7 @@ def test_restart_creates_a_fresh_runner(sync_factory):
     assert second is not first
 
 
-def test_runner_is_not_created_without_the_flag(sync_factory):
+def test_runner_is_not_created_without_the_flag(sync_factory: SyncFactory) -> None:
     client = _sync_client(sync_factory)
     client.start()
 
@@ -343,7 +355,7 @@ def test_runner_is_not_created_without_the_flag(sync_factory):
 # --- per-call error_handlers ------------------------------------------------
 
 
-def test_per_call_handler_fires_alongside_client_handler(sync_factory):
+def test_per_call_handler_fires_alongside_client_handler(sync_factory: SyncFactory) -> None:
     fired = []
     client = _sync_client(
         sync_factory, error_handlers={BadRequest: lambda *a: fired.append("client")}
@@ -355,7 +367,9 @@ def test_per_call_handler_fires_alongside_client_handler(sync_factory):
     assert fired == ["call"]
 
 
-def test_per_call_handler_works_with_no_client_handlers_registered(sync_factory):
+def test_per_call_handler_works_with_no_client_handlers_registered(
+    sync_factory: SyncFactory,
+) -> None:
     fired = []
     client = _sync_client(sync_factory)
 
@@ -365,7 +379,7 @@ def test_per_call_handler_works_with_no_client_handlers_registered(sync_factory)
     assert fired == [1]
 
 
-def test_per_call_handler_does_not_leak_into_later_calls(sync_factory):
+def test_per_call_handler_does_not_leak_into_later_calls(sync_factory: SyncFactory) -> None:
     fired = []
     client = Client(
         api_key="K", session_factory=sync_factory(responses=[(400, ERR_BODY), (400, ERR_BODY)])
@@ -380,7 +394,9 @@ def test_per_call_handler_does_not_leak_into_later_calls(sync_factory):
     assert fired == [1]
 
 
-def test_per_call_handler_falls_back_to_client_handler_for_other_types(sync_factory):
+def test_per_call_handler_falls_back_to_client_handler_for_other_types(
+    sync_factory: SyncFactory,
+) -> None:
     fired = []
     client = _sync_client(
         sync_factory, error_handlers={ApiError: lambda *a: fired.append("client")}
@@ -392,9 +408,7 @@ def test_per_call_handler_falls_back_to_client_handler_for_other_types(sync_fact
     assert fired == ["client"]
 
 
-def test_per_call_handler_can_be_method_scoped(sync_factory):
-    from WolfTg.methods import AvailableCountries
-
+def test_per_call_handler_can_be_method_scoped(sync_factory: SyncFactory) -> None:
     fired = []
     client = _sync_client(sync_factory)
 
@@ -407,7 +421,7 @@ def test_per_call_handler_can_be_method_scoped(sync_factory):
     assert fired == []
 
 
-async def test_per_call_handler_works_on_async_client(async_factory):
+async def test_per_call_handler_works_on_async_client(async_factory: AsyncFactory) -> None:
     fired = []
     client = _async_client(async_factory)
 

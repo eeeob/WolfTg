@@ -4,10 +4,13 @@ It replaces pytrove's SyncAwaitableRunner, removed in pytrove 2.0. These tests
 lock the lifecycle guarantees the old class gave the sync Client.
 """
 
+from __future__ import annotations as _annotations
+
 import asyncio
 import threading
 import time
 import warnings
+from typing import TYPE_CHECKING, NoReturn
 
 import pytest
 
@@ -18,14 +21,24 @@ from WolfTg.synchronous.runner import AwaitableRunner
 
 from .conftest import ERR_BODY
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from WolfTg import AsyncClient
+    from WolfTg.methods import ApiMethod
+
+    from .conftest import SyncFactory
+
 # Upper bound for anything that must not hang; a failure here means a deadlock.
 GUARD = 5
 
 
-def _in_thread(target, *args):
-    box = {}
+def _in_thread(
+    target: Callable[..., object], *args: object
+) -> tuple[threading.Thread, dict[str, object]]:
+    box: dict[str, object] = {}
 
-    def body():
+    def body() -> None:
         try:
             box["result"] = target(*args)
         except BaseException as exc:
@@ -39,7 +52,7 @@ def _in_thread(target, *args):
 # --- lazy start / basic run -------------------------------------------------
 
 
-def test_no_loop_thread_until_the_first_run():
+def test_no_loop_thread_until_the_first_run() -> None:
     runner = AwaitableRunner()
     assert not runner.running
 
@@ -51,9 +64,10 @@ def test_no_loop_thread_until_the_first_run():
     assert runner.closed
 
 
-def test_exceptions_from_the_awaitable_reach_the_caller():
-    async def boom():
-        raise ValueError("x")
+def test_exceptions_from_the_awaitable_reach_the_caller() -> None:
+    async def boom() -> NoReturn:
+        msg = "x"
+        raise ValueError(msg)
 
     runner = AwaitableRunner()
     with pytest.raises(ValueError, match="x"):
@@ -64,10 +78,10 @@ def test_exceptions_from_the_awaitable_reach_the_caller():
     runner.close()
 
 
-def test_runs_while_a_loop_is_running_in_the_calling_thread():
+def test_runs_while_a_loop_is_running_in_the_calling_thread() -> None:
     runner = AwaitableRunner()
 
-    async def main():
+    async def main() -> str:
         return runner.run(asyncio.sleep(0, result="ok"))
 
     assert asyncio.run(main()) == "ok"
@@ -77,16 +91,16 @@ def test_runs_while_a_loop_is_running_in_the_calling_thread():
 # --- close() ----------------------------------------------------------------
 
 
-def test_close_lets_background_tasks_finish():
+def test_close_lets_background_tasks_finish() -> None:
     """Regression: the plain pytrove 2.0 recipe drops tasks a handler spawned."""
 
     done = []
 
-    async def background():
+    async def background() -> None:
         await asyncio.sleep(0.05)
         done.append("bg")
 
-    async def handler():
+    async def handler() -> None:
         asyncio.get_running_loop().create_task(background())
 
     runner = AwaitableRunner()
@@ -96,12 +110,12 @@ def test_close_lets_background_tasks_finish():
     assert done == ["bg"]
 
 
-def test_close_waits_for_a_caller_blocked_on_a_running_handler():
+def test_close_waits_for_a_caller_blocked_on_a_running_handler() -> None:
     """Regression: stopping mid-handler must not leave the caller blocked forever."""
 
     started = threading.Event()
 
-    async def slow():
+    async def slow() -> str:
         started.set()
         await asyncio.sleep(0.1)
         return "finished"
@@ -117,7 +131,7 @@ def test_close_waits_for_a_caller_blocked_on_a_running_handler():
     assert box == {"result": "finished"}
 
 
-def test_close_is_idempotent_across_threads():
+def test_close_is_idempotent_across_threads() -> None:
     runner = AwaitableRunner()
     runner.run(asyncio.sleep(0))
 
@@ -130,13 +144,13 @@ def test_close_is_idempotent_across_threads():
     assert runner.closed
 
 
-def test_close_without_any_run_is_a_noop():
+def test_close_without_any_run_is_a_noop() -> None:
     runner = AwaitableRunner()
     runner.close()
     assert runner.closed and not runner.running
 
 
-def test_run_after_close_raises_and_closes_the_coroutine():
+def test_run_after_close_raises_and_closes_the_coroutine() -> None:
     runner = AwaitableRunner()
     runner.close()
 
@@ -149,10 +163,10 @@ def test_run_after_close_raises_and_closes_the_coroutine():
     assert coro.cr_frame is None  # closed, so no "never awaited" warning later
 
 
-def test_close_from_inside_a_handler_does_not_deadlock():
+def test_close_from_inside_a_handler_does_not_deadlock() -> None:
     runner = AwaitableRunner()
 
-    async def handler():
+    async def handler() -> str:
         runner.close()
         await asyncio.sleep(0)
         return "after-close"
@@ -168,10 +182,10 @@ def test_close_from_inside_a_handler_does_not_deadlock():
 # --- hostile handlers -------------------------------------------------------
 
 
-def test_system_exit_reaches_the_caller_and_keeps_the_loop_alive():
+def test_system_exit_reaches_the_caller_and_keeps_the_loop_alive() -> None:
     """Regression: SystemExit used to kill the loop thread and hang the caller."""
 
-    async def exits():
+    async def exits() -> NoReturn:
         raise SystemExit(3)
 
     runner = AwaitableRunner()
@@ -184,10 +198,10 @@ def test_system_exit_reaches_the_caller_and_keeps_the_loop_alive():
     runner.close()
 
 
-def test_reentrant_run_from_the_loop_thread_is_refused_not_deadlocked():
+def test_reentrant_run_from_the_loop_thread_is_refused_not_deadlocked() -> None:
     runner = AwaitableRunner()
 
-    async def reenter():
+    async def reenter() -> bool:
         inner = asyncio.sleep(0)
         with pytest.raises(RuntimeError):
             runner.run(inner)
@@ -201,7 +215,7 @@ def test_reentrant_run_from_the_loop_thread_is_refused_not_deadlocked():
     runner.close()
 
 
-def test_timeout_bounds_the_wait():
+def test_timeout_bounds_the_wait() -> None:
     runner = AwaitableRunner(timeout=0.05)
 
     start = time.monotonic()
@@ -216,14 +230,14 @@ def test_timeout_bounds_the_wait():
 # --- through the sync Client ------------------------------------------------
 
 
-def test_client_async_handler_spawned_task_finishes_on_stop(sync_factory):
+def test_client_async_handler_spawned_task_finishes_on_stop(sync_factory: SyncFactory) -> None:
     done = []
 
-    async def background():
+    async def background() -> None:
         await asyncio.sleep(0.05)
         done.append("bg")
 
-    async def handler(error, client, method):
+    async def handler(error: Exception, client: Client | AsyncClient, method: ApiMethod) -> None:
         asyncio.get_running_loop().create_task(background())
 
     client = Client(

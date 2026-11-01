@@ -1,3 +1,5 @@
+"""Synchronous sessions: the retrying base `Session` and the `requests` transport."""
+
 from .session import Session
 from .requests import RequestsSession
 

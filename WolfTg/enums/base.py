@@ -1,3 +1,7 @@
+"""`StrEnum` base for the generated enums."""
+
+from __future__ import annotations as _annotations
+
 import sys
 
 # StrEnum موجود في enum القياسية منذ 3.11؛ في 3.10 نعرّف بديلاً بنفس سلوكه.

@@ -1,9 +1,16 @@
+"""Fetch the API's error and schema dumps, then run both generators on them."""
+
+from __future__ import annotations as _annotations
 from pathlib import Path
-from types import ModuleType
+from typing import TYPE_CHECKING
 
 import importlib.util
 import requests
 import json
+import sys
+
+if TYPE_CHECKING:
+    from types import ModuleType
 
 BASE_URL = "https://wolf-tg.com"
 BASE = Path(__file__).parent.parent
@@ -13,18 +20,25 @@ SCHEMA = (BASE / "compiler/schema/source.json", f"{BASE_URL}/api/json_schema", 5
 
 
 def import_module_from_path(path: Path) -> ModuleType:
+    """Load the Python file at `path` as a module, named after its stem."""
     spec = importlib.util.spec_from_file_location(path.stem, path)
 
     if spec is None or spec.loader is None:
-        raise ImportError(f"Cannot load module from: {path}")
+        msg = f"Cannot load module from: {path}"
+        raise ImportError(msg)
 
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
 
     return module
 
 
-def start():
+def start() -> None:
+    """Refresh each `source.json` from the API and regenerate from it.
+
+    A failed fetch or generator run is printed and skipped, not raised.
+    """
     for file, url, timeout, func_name in (ERRORS, SCHEMA):
         try:
             r = requests.get(url, timeout=timeout)
