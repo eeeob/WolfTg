@@ -66,12 +66,19 @@ Changelog = "https://github.com/eeeob/WolfTg/blob/main/CHANGELOG.md"
 Releases = "https://github.com/eeeob/WolfTg/releases"
 
 
-[project.optional-dependencies]
-dev = [
-    "hatch>=1.16,<2.0",
-    "twine>=6.1,<7.0",
+[dependency-groups]
+test = [
     "pytest>=8.0,<9.0",
     "pytest-asyncio>=0.24,<1.0",
+]
+lint = [
+    "ruff==0.17.1",
+    "ty==0.0.88",
+    "pre-commit>=4.5",
+]
+dev = [
+    { include-group = "lint" },
+    { include-group = "test" },
 ]
 
 
