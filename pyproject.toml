@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 
@@ -14,7 +14,8 @@ authors = [
     { name = "Abdullah", email = "aldheeb01@gmail.com" }
 ]
 
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 
 keywords = [
     "wolftg",
@@ -30,11 +31,11 @@ keywords = [
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
 
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -61,6 +62,8 @@ Homepage = "https://github.com/eeeob/WolfTg"
 Repository = "https://github.com/eeeob/WolfTg"
 Issues = "https://github.com/eeeob/WolfTg/issues"
 API = "https://wolf-tg.com/api/docs"
+Changelog = "https://github.com/eeeob/WolfTg/blob/main/CHANGELOG.md"
+Releases = "https://github.com/eeeob/WolfTg/releases"
 
 
 [project.optional-dependencies]
@@ -76,7 +79,7 @@ dev = [
 only-include = ["WolfTg", "README.md", "LICENSE"]
 
 [tool.hatch.version]
-path = "WolfTg/__meta__.py"
+path = "WolfTg/__init__.py"
 
 
 [tool.hatch.metadata]

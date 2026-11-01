@@ -1,4 +1,4 @@
-from .__meta__ import __version__
+__version__ = "0.2.1"
 
 from .synchronous import *
 from .asynchronous import *
