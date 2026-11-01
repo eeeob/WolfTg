@@ -1,5 +1,7 @@
 # WolfTg
 
+English | [العربية](README.ar.md)
+
 Official Python SDK for the **WolfTg API**.
 
 WolfTg provides a simple and modern interface for interacting with the WolfTg API from Python applications. The library includes both synchronous and asynchronous clients with fully typed request models powered by Pydantic.
