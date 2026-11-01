@@ -95,14 +95,13 @@ class _RaisingClientSession:
         raise self._exc
 
 
-@pytest.mark.parametrize(
-    "exc",
-    [
-        aiohttp.ServerTimeoutError("t"),
-        aiohttp.ConnectionTimeoutError("t"),
-        asyncio.TimeoutError("t"),
-    ],
-)
+_AIOHTTP_TIMEOUTS: list[Exception] = [aiohttp.ServerTimeoutError("t"), asyncio.TimeoutError("t")]
+# ConnectionTimeoutError only exists in aiohttp >= 3.10 (the floor is 3.9).
+if hasattr(aiohttp, "ConnectionTimeoutError"):
+    _AIOHTTP_TIMEOUTS.append(aiohttp.ConnectionTimeoutError("t"))
+
+
+@pytest.mark.parametrize("exc", _AIOHTTP_TIMEOUTS)
 async def test_aiohttp_timeouts_are_translated_to_builtin_timeout_error(exc: Exception) -> None:
     """On Python < 3.11 asyncio.TimeoutError is not the builtin TimeoutError,
     so aiohttp's timeouts must be translated or async retries never fire."""
