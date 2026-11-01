@@ -63,9 +63,7 @@ def test_requests_non_timeout_errors_still_propagate():
 
     class Fixed(RequestsSession):
         def start(self):
-            self._session = _RaisingHttpSession(
-                requests.exceptions.SSLError("bad cert")
-            )
+            self._session = _RaisingHttpSession(requests.exceptions.SSLError("bad cert"))
 
     client = Client(api_key="K", session_factory=lambda c, **kw: Fixed(c, retries=3, **kw))
     client.start()
@@ -122,9 +120,7 @@ async def test_aiohttp_non_timeout_errors_still_propagate():
 
     class Fixed(AiohttpSession):
         async def start(self):
-            self._session = _RaisingClientSession(
-                aiohttp.ClientConnectionError("refused")
-            )
+            self._session = _RaisingClientSession(aiohttp.ClientConnectionError("refused"))
 
     client = AsyncClient(api_key="K", session_factory=lambda c, **kw: Fixed(c, retries=3, **kw))
     await client.start()

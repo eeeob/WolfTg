@@ -38,6 +38,7 @@ def _in_thread(target, *args):
 
 # --- lazy start / basic run -------------------------------------------------
 
+
 def test_no_loop_thread_until_the_first_run():
     runner = AwaitableRunner()
     assert not runner.running
@@ -74,6 +75,7 @@ def test_runs_while_a_loop_is_running_in_the_calling_thread():
 
 
 # --- close() ----------------------------------------------------------------
+
 
 def test_close_lets_background_tasks_finish():
     """Regression: the plain pytrove 2.0 recipe drops tasks a handler spawned."""
@@ -165,6 +167,7 @@ def test_close_from_inside_a_handler_does_not_deadlock():
 
 # --- hostile handlers -------------------------------------------------------
 
+
 def test_system_exit_reaches_the_caller_and_keeps_the_loop_alive():
     """Regression: SystemExit used to kill the loop thread and hang the caller."""
 
@@ -211,6 +214,7 @@ def test_timeout_bounds_the_wait():
 
 
 # --- through the sync Client ------------------------------------------------
+
 
 def test_client_async_handler_spawned_task_finishes_on_stop(sync_factory):
     done = []

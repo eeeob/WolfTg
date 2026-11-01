@@ -246,7 +246,6 @@ class Raw(str):
     """A default that is already Python source -- an enum member, say."""
 
 
-
 def literal(value: Any) -> str:
     return str(value) if isinstance(value, Raw) else repr(value)
 
@@ -375,6 +374,7 @@ def render_fields(fields: list["ModelField"], imports: "Imports") -> str:
 # Imports
 # ===========================================================================
 
+
 class Imports:
     """Resolves symbols to import lines for one generated module.
 
@@ -432,6 +432,7 @@ class Imports:
 # Units -- one generated module each
 # ===========================================================================
 
+
 @dataclass
 class ModelField:
     name: str
@@ -439,7 +440,6 @@ class ModelField:
     default: Any = REQUIRED
     constraints: dict[str, Any] = field(default_factory=dict)
     doc: str | None = None
-
 
     @property
     def signature(self) -> tuple:
@@ -577,9 +577,14 @@ class Method:
 
         for code in sorted(self.errors, key=int):
             for error_id, message in sorted(self.errors[code].items()):
-                lines.append(RAISES_LINE.format(
-                    indent=INDENT, exception=to_pascal_case(error_id), code=code, message=message,
-                ))
+                lines.append(
+                    RAISES_LINE.format(
+                        indent=INDENT,
+                        exception=to_pascal_case(error_id),
+                        code=code,
+                        message=message,
+                    )
+                )
 
         return "\n".join(lines)
 
@@ -596,16 +601,22 @@ class Method:
             f'{INDENT}{REQUEST_METHOD_ATTR} = "{self.verb}"'
         )
 
-        return "\n\n".join(filter(None, [
-            head + ("\n" + doc if doc else ""),
-            attrs,
-            render_fields(self.fields, imports),
-        ]))
+        return "\n\n".join(
+            filter(
+                None,
+                [
+                    head + ("\n" + doc if doc else ""),
+                    attrs,
+                    render_fields(self.fields, imports),
+                ],
+            )
+        )
 
 
 # ===========================================================================
 # Registry
 # ===========================================================================
+
 
 class Registry:
     """Every symbol emitted, de-duplicated."""
@@ -675,7 +686,7 @@ class Registry:
             return name
 
         base, inherited = self._best_base(fields)
-        model = Model(name, fields[len(inherited):], base=base, inherited=inherited, inline=inline)
+        model = Model(name, fields[len(inherited) :], base=base, inherited=inherited, inline=inline)
 
         self.models.append(model)
         self._by_signature[signature] = model
@@ -697,12 +708,13 @@ class Registry:
         if best is None:
             return MODEL_BASE, []
 
-        return best.name, fields[:len(best.signature)]
+        return best.name, fields[: len(best.signature)]
 
 
 # ===========================================================================
 # JSON Schema -> Python type expressions
 # ===========================================================================
+
 
 class TypeCompiler:
     """Turns schema nodes into type expressions, registering what they need.
@@ -732,7 +744,9 @@ class TypeCompiler:
         collected, self._inline = self._inline, []
         return collected
 
-    def compile(self, schema: dict, path: str, name: str = "", keys: tuple = (), depth: int = 0) -> str:
+    def compile(
+        self, schema: dict, path: str, name: str = "", keys: tuple = (), depth: int = 0
+    ) -> str:
         """`path` locates the node, `name` is the property it was reached
         through (for the scalar hints), and `keys`/`depth` carry the map key
         names documented in an enclosing `x-variants`."""
@@ -821,7 +835,7 @@ class TypeCompiler:
 
         if len(prefixes) == 1 and all(e.startswith(f"{DICT_TYPE}[") for e in exprs):
             prefix = prefixes.pop()
-            values = [e[len(prefix) + 2:-1] for e in exprs]
+            values = [e[len(prefix) + 2 : -1] for e in exprs]
             return f"{prefix}, {self._merge_maps(values) if len(set(values)) > 1 else values[0]}]"
 
         return UNION_SEPARATOR.join(exprs)
@@ -852,7 +866,12 @@ class TypeCompiler:
     def fields(self, schema: dict, path: str) -> list[ModelField]:
         required = set(schema.get(REQUIRED_KEY, ()))
         fields = [
-            self.field(prop, prop_schema, self.compile(prop_schema, f"{path}.{prop}", prop), prop in required)
+            self.field(
+                prop,
+                prop_schema,
+                self.compile(prop_schema, f"{path}.{prop}", prop),
+                prop in required,
+            )
             for prop, prop_schema in schema.get(PROPERTIES_KEY, {}).items()
         ]
 
@@ -910,6 +929,7 @@ class TypeCompiler:
 # Emitters
 # ===========================================================================
 
+
 def reset(package: str) -> None:
     """Clear a package of everything it did not write by hand."""
 
@@ -966,6 +986,7 @@ def emit_init(package: str, modules: list[str], exported: list[str]) -> None:
 # Driver
 # ===========================================================================
 
+
 def build(source: dict) -> Registry:
     registry = Registry()
     compiler = TypeCompiler(registry, source.get(DEFS_KEY, {}))
@@ -985,22 +1006,29 @@ def build(source: dict) -> Registry:
         else:
             # A bare container (a map of maps) is a type alias, not a class.
             expr = compiler.compile(result_schema, result_path, RESULT_KEY)
-            registry.aliases.append(Alias(
-                returning, expr, result_schema.get(VARIANTS_KEY), compiler.take_inline(),
-            ))
+            registry.aliases.append(
+                Alias(
+                    returning,
+                    expr,
+                    result_schema.get(VARIANTS_KEY),
+                    compiler.take_inline(),
+                )
+            )
 
         request = spec.get(REQUEST_KEY) or {}
         fields = compiler.fields(request, f"{name}.{REQUEST_KEY}")
 
-        registry.methods.append(Method(
-            name=name,
-            verb=spec[VERBS_KEY][0],
-            returning=returning,
-            description=spec.get(DESCRIPTION_KEY, ""),
-            fields=fields,
-            errors=spec.get(ERRORS_KEY) or {},
-            inline=compiler.take_inline(),
-        ))
+        registry.methods.append(
+            Method(
+                name=name,
+                verb=spec[VERBS_KEY][0],
+                returning=returning,
+                description=spec.get(DESCRIPTION_KEY, ""),
+                fields=fields,
+                errors=spec.get(ERRORS_KEY) or {},
+                inline=compiler.take_inline(),
+            )
+        )
 
     return registry
 

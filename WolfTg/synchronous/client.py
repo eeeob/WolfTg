@@ -2,11 +2,7 @@ from typing import Any
 from collections.abc import Callable
 
 from pytrove.typings import Number
-from pytrove import (
-    iscoroutinefunction_wrapped, 
-    safe_call, 
-    run_awaitable_sync
-)
+from pytrove import iscoroutinefunction_wrapped, safe_call, run_awaitable_sync
 from ..methods import ApiMethod
 from ..types import ApiType
 from ..models import ApiConfig, api_config
@@ -34,8 +30,7 @@ class Client(BaseClient[Session]):
         context: dict[str, Any] | None = None,
         error_handlers: dict[type[Exception], ErrorHandler] | None = None,
         use_awaitable_runner: bool = False,
-
-        ):
+    ):
 
         super().__init__(
             api_key,
@@ -55,16 +50,13 @@ class Client(BaseClient[Session]):
         timeout: Number | None = None,
         sleep_threshold: Number | None = None,
         error_handlers: ErrorHandlersArg | None = None,
-        ) -> ApiType:
+    ) -> ApiType:
 
         self._apply_context(method)
 
         try:
             return self.session(
-                method,
-                retries=retries,
-                timeout=timeout,
-                sleep_threshold=sleep_threshold
+                method, retries=retries, timeout=timeout, sleep_threshold=sleep_threshold
             )
         except Exception as e:
             handler = self.get_error_handler(
@@ -76,7 +68,9 @@ class Client(BaseClient[Session]):
                     coro = handler(e, self, method)
 
                     if self._awaitable_runner is not None:
-                        safe_call(self._awaitable_runner.run, coro, include_exc=Exception, log_exc=True)
+                        safe_call(
+                            self._awaitable_runner.run, coro, include_exc=Exception, log_exc=True
+                        )
                     else:
                         safe_call(run_awaitable_sync, coro, include_exc=Exception, log_exc=True)
                 else:

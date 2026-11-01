@@ -51,6 +51,7 @@ async def test_async_stop_without_start_is_a_noop(async_factory):
 
 # --- real transports refuse to work unstarted ---------------------------
 
+
 def test_requests_transport_requires_start():
     client = Client(api_key="K")
 
@@ -91,6 +92,7 @@ async def test_aiohttp_transport_start_is_idempotent():
 
 
 # --- constructor plumbing ------------------------------------------------
+
 
 def test_session_kwargs_reach_the_session(sync_factory):
     client = Client(

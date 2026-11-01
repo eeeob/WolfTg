@@ -18,8 +18,6 @@ else:
     from typing_extensions import Self
 
 
-
-
 class AsyncClient(BaseClient[AsyncIoSession]):
     def __init__(
         self,
@@ -30,7 +28,7 @@ class AsyncClient(BaseClient[AsyncIoSession]):
         session_kwargs: dict[str, Any] | None = None,
         context: dict[str, Any] | None = None,
         error_handlers: dict[type[Exception], ErrorHandler] | None = None,
-        ):
+    ):
 
         super().__init__(
             api_key,
@@ -47,16 +45,13 @@ class AsyncClient(BaseClient[AsyncIoSession]):
         timeout: Number | None = None,
         sleep_threshold: Number | None = None,
         error_handlers: ErrorHandlersArg | None = None,
-        ) -> ApiType:
+    ) -> ApiType:
 
         self._apply_context(method)
 
         try:
             return await self.session(
-                method,
-                retries=retries,
-                timeout=timeout,
-                sleep_threshold=sleep_threshold
+                method, retries=retries, timeout=timeout, sleep_threshold=sleep_threshold
             )
         except Exception as e:
             handler = self.get_error_handler(

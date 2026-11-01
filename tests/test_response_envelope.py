@@ -30,8 +30,6 @@ def test_failed_response_requires_message_and_error_id():
 
 
 def test_failed_response_with_message_and_error_id_is_valid():
-    resp = Response[BuySessionsResult](
-        ok=False, message="bad request", error_id="INVALID_SECTION"
-    )
+    resp = Response[BuySessionsResult](ok=False, message="bad request", error_id="INVALID_SECTION")
     assert not resp.ok
     assert resp.error_id == "INVALID_SECTION"

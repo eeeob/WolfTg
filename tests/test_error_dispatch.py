@@ -47,7 +47,9 @@ def test_known_error_id_resolves_to_concrete_class(status_code, error_id):
     error_value = _DICT_VALUE_ERROR_IDS.get(error_id, "boom")
 
     with pytest.raises(concrete_cls):
-        ApiError.raise_it(status_code, _make_response(error_id, error_value=error_value), "SomeMethod")
+        ApiError.raise_it(
+            status_code, _make_response(error_id, error_value=error_value), "SomeMethod"
+        )
 
 
 def test_unknown_status_code_raises_unknown_error():

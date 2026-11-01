@@ -30,6 +30,7 @@ from WolfTg.models import ApiConfig
 
 # --- context merging -----------------------------------------------------
 
+
 def test_client_context_is_applied_to_method(sync_factory):
     client = Client(api_key="K", session_factory=sync_factory(), context={"request_id": "abc"})
     method = GetBalance()
@@ -81,9 +82,7 @@ def test_context_is_never_sent_over_the_wire():
 
 
 async def test_async_client_applies_context(async_factory):
-    client = AsyncClient(
-        api_key="K", session_factory=async_factory(), context={"tenant": "alpha"}
-    )
+    client = AsyncClient(api_key="K", session_factory=async_factory(), context={"tenant": "alpha"})
     method = GetBalance()
 
     await client(method)
@@ -92,6 +91,7 @@ async def test_async_client_applies_context(async_factory):
 
 
 # --- user-facing with_ctx() warning ---------------------------------------
+
 
 def test_first_with_ctx_call_never_warns():
     with warnings.catch_warnings(record=True) as caught:
@@ -144,6 +144,7 @@ def test_second_with_ctx_call_warns_even_with_a_client_merge_in_between(sync_fac
 
 
 # --- client-side silent refusal (per-client) ------------------------------
+
 
 def test_client_reinjecting_into_the_same_method_is_silently_refused(sync_factory):
     """No warning here -- reusing a shared "template" method on one client is
@@ -268,6 +269,7 @@ async def test_sync_and_async_clients_each_get_their_own_shot(sync_factory, asyn
 # --- cross-client warning (a *different* client merging into the same
 # instance) ------------------------------------------------------------
 
+
 def test_second_distinct_client_merging_warns(sync_factory):
     alpha = Client(api_key="A", session_factory=sync_factory(), context={"tenant": "alpha"})
     beta = Client(api_key="B", session_factory=sync_factory(), context={"tenant": "beta"})
@@ -347,6 +349,7 @@ async def test_cross_client_warning_between_sync_and_async(sync_factory, async_f
 
 
 # --- per-client weakref bookkeeping ----------------------------------------
+
 
 def test_tracking_entry_is_garbage_collected_with_the_method(sync_factory):
     client = Client(api_key="K", session_factory=sync_factory(), context={"x": 1})

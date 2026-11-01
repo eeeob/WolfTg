@@ -33,8 +33,8 @@ class BaseSession(ABC, Generic[ClientT]):
         client: ClientT,
         retries: int = RETRIES,
         timeout: Number = TIMEOUT,
-        sleep_threshold: Number = SLEEP_THRESHOLD
-        ) -> None:
+        sleep_threshold: Number = SLEEP_THRESHOLD,
+    ) -> None:
 
         self.client: ClientT = client
 
@@ -47,7 +47,7 @@ class BaseSession(ABC, Generic[ClientT]):
         api_method: ApiMethod,
         retries: int | None,
         sleep_threshold: Number | None,
-        ) -> tuple[int, Number, RequestData]:
+    ) -> tuple[int, Number, RequestData]:
 
         if retries is None:
             retries = self.retries
@@ -65,11 +65,8 @@ class BaseSession(ABC, Generic[ClientT]):
         return retries, sleep_threshold, req_data
 
     def _parse_and_validate_response(
-        self,
-        method: ApiMethod[ApiType],
-        status_code: int,
-        content: str
-        ) -> Response[ApiType]:
+        self, method: ApiMethod[ApiType], status_code: int, content: str
+    ) -> Response[ApiType]:
 
         method_name = type(method).__name__
 
@@ -85,24 +82,14 @@ class BaseSession(ABC, Generic[ClientT]):
             raise ResponseValidationError(e, method_name) from e
 
         if HTTPStatus.OK <= status_code <= HTTPStatus.IM_USED and response.ok:
-            log.debug(
-                "Request succeeded | method=%s status=%d",
-                method_name, status_code
-            )
+            log.debug("Request succeeded | method=%s status=%d", method_name, status_code)
             return response
 
         ApiError.raise_it(status_code, response, method_name)
 
     @abstractmethod
-    def make_request(
-        self,
-        request_data: RequestData,
-        *,
-        timeout: Number | None = None
-        ):
+    def make_request(self, request_data: RequestData, *, timeout: Number | None = None):
         raise NotImplementedError
 
 
-__all__ = (
-    "BaseSession",
-)
+__all__ = ("BaseSession",)

@@ -6,6 +6,7 @@ from WolfTg.methods import GetCodeAccount, BuyAccount, SetCodeAccount
 
 # --- phone numbers -------------------------------------------------------
 
+
 def test_valid_phone_number_is_normalized():
     method = GetCodeAccount(phone_number="+14155552671")
     assert method.phone_number.startswith("+1")
@@ -19,6 +20,7 @@ def test_invalid_phone_number_is_rejected(value):
 
 # --- region codes --------------------------------------------------------
 
+
 def test_valid_region_code_is_lowercased():
     method = BuyAccount(country_code="US", section="active")
     assert method.country_code == "us"
@@ -31,6 +33,7 @@ def test_invalid_region_code_is_rejected(value):
 
 
 # --- OTP codes -----------------------------------------------------------
+
 
 @pytest.mark.parametrize(
     "raw,expected",
@@ -56,6 +59,7 @@ def test_otp_code_must_be_five_ascii_digits(value):
 
 
 # --- enum-typed fields ---------------------------------------------------
+
 
 def test_invalid_enum_value_is_rejected():
     with pytest.raises(ValidationError):

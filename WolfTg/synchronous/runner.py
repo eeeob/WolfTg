@@ -137,6 +137,4 @@ def _close(awaitable: Awaitable[object]) -> None:
         awaitable.close()
 
 
-__all__ = (
-    "AwaitableRunner",
-)
+__all__ = ("AwaitableRunner",)

@@ -48,9 +48,7 @@ def sync_factory():
     """Build a session_factory yielding a FakeSession with given responses/kwargs."""
 
     def make(responses=None, **session_kw):
-        return lambda client, **kw: FakeSession(
-            client, responses=responses, **{**session_kw, **kw}
-        )
+        return lambda client, **kw: FakeSession(client, responses=responses, **{**session_kw, **kw})
 
     return make
 

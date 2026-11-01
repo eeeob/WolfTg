@@ -11,6 +11,7 @@ from .conftest import OK_BODY, rate_limited_body
 
 # --- retries guard -------------------------------------------------------
 
+
 @pytest.mark.parametrize("retries", [0, -1, -100])
 def test_non_positive_retries_is_rejected_not_silently_skipped(sync_factory, retries):
     """Regression: range(1, 0+1) is empty, so the request was never sent and
@@ -43,6 +44,7 @@ def test_per_call_retries_overrides_session_default(sync_factory):
 
 
 # --- rate limiting -------------------------------------------------------
+
 
 def test_retries_after_rate_limit_below_threshold(sync_factory, monkeypatch):
     slept = []

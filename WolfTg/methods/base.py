@@ -22,30 +22,32 @@ class Response(BaseModel, Generic[ApiType]):
     error_value: JsonValue | None = None
     message: str | None = None
 
-
-    @model_validator(mode='after')
+    @model_validator(mode="after")
     def check_error_fields(self) -> Self:
         if not self.ok and not (self.message and self.error_id is not None):
             raise ValueError("Failed response must have both message and error_id")
 
         return self
-    
+
+
 class ApiMethod(BaseModel, Generic[ApiType], ABC):
     model_config = ConfigDict(
-        extra="allow", 
-        use_enum_values=True, 
-        populate_by_name=True, 
-        arbitrary_types_allowed=True, 
+        extra="allow",
+        use_enum_values=True,
+        populate_by_name=True,
+        arbitrary_types_allowed=True,
     )
 
     if TYPE_CHECKING:
         __returning__: ClassVar[type[ApiType]]
         __request_method__: ClassVar[str]
     else:
+
         @property
         @abstractmethod
         def __returning__(self) -> type[ApiType]:
             pass
+
         @property
         @abstractmethod
         def __request_method__(self) -> str:
@@ -106,11 +108,6 @@ class ApiMethod(BaseModel, Generic[ApiType], ABC):
 
 
 __all__ = (
-    "Response", 
-    "ApiMethod", 
-
+    "Response",
+    "ApiMethod",
 )
-
-    
-
-

@@ -58,11 +58,13 @@ GEN, OUT = _generate()
 
 # --- whole output -----------------------------------------------------------
 
+
 def test_generator_reproduces_the_committed_tree():
     assert OUT, "generator produced nothing"
 
     mismatched = [
-        relative for relative, text in OUT.items()
+        relative
+        for relative, text in OUT.items()
         if (ROOT / "WolfTg" / relative).read_text(encoding="utf-8") != text
     ]
     assert mismatched == []
@@ -79,6 +81,7 @@ def test_every_committed_generated_module_is_still_produced():
 
 
 # --- naming rules the generator relies on -----------------------------------
+
 
 @pytest.mark.parametrize(
     "name,module",
@@ -111,5 +114,6 @@ def test_class_names(text, class_name):
 
 def test_map_key_names_keep_first_seen_order():
     assert GEN.map_key_names("{section: {country_code: {section: price}}}") == [
-        "section", "country_code",
+        "section",
+        "country_code",
     ]

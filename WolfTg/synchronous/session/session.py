@@ -16,7 +16,6 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
-
 class Session(BaseSession["Client"]):
     check_response = BaseSession._parse_and_validate_response
 
@@ -26,7 +25,7 @@ class Session(BaseSession["Client"]):
         retries: int | None = None,
         timeout: Number | None = None,
         sleep_threshold: Number | None = None,
-        ) -> ApiType:
+    ) -> ApiType:
 
         retries, sleep_threshold, req_data = self._resolve_call_params(
             api_method, retries, sleep_threshold
@@ -39,8 +38,7 @@ class Session(BaseSession["Client"]):
                 status_code, content = self.make_request(req_data, timeout=timeout)
             except TimeoutError:
                 log.warning(
-                    "Attempt %d/%d timed out | request=%s timeout=%s",
-                    i, retries, req_data, timeout
+                    "Attempt %d/%d timed out | request=%s timeout=%s", i, retries, req_data, timeout
                 )
                 continue
 
@@ -54,11 +52,13 @@ class Session(BaseSession["Client"]):
 
                 log.warning(
                     "Rate limited, sleeping | request=%s retry_after=%s attempt=%d/%d",
-                    req_data, retry_after, i, retries
+                    req_data,
+                    retry_after,
+                    i,
+                    retries,
                 )
                 time.sleep(retry_after)
-        
-        
+
         raise TimeoutError(f"Failed after {retries} retries for {req_data}")
 
     def start(self) -> None:

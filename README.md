@@ -48,7 +48,6 @@ from WolfTg.methods import GetBalance
 with Client(api_key="YOUR_API_KEY") as client:
     result = client(GetBalance())
     print(result)
-
 ```
 
 ### Asynchronous Client

@@ -3,6 +3,6 @@ from .aiohttp import AiohttpSession
 
 
 __all__ = (
-    "AsyncIoSession", 
-    "AiohttpSession", 
+    "AsyncIoSession",
+    "AiohttpSession",
 )

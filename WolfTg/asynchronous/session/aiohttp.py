@@ -7,35 +7,32 @@ from .session import AsyncIoSession
 import asyncio
 
 
-
-
 class AiohttpSession(AsyncIoSession):
     def __init__(
-        self, 
-        *args, 
-        limit: int = 100, 
-        limit_per_host: int = 0, 
-        ttl_dns_cache: Number | None = 3600, 
-        loop: asyncio.AbstractEventLoop | None = None, 
-        **kw, 
-        ) -> None:
-        
+        self,
+        *args,
+        limit: int = 100,
+        limit_per_host: int = 0,
+        ttl_dns_cache: Number | None = 3600,
+        loop: asyncio.AbstractEventLoop | None = None,
+        **kw,
+    ) -> None:
+
         super().__init__(*args, **kw)
 
         self._timeout = ClientTimeout(total=float(self.timeout))
         self._session: ClientSession | None = None
         self._connector_init = {
-            "limit": limit, 
-            "limit_per_host": limit_per_host, 
-            "ttl_dns_cache": ttl_dns_cache, 
-            "loop": loop, 
+            "limit": limit,
+            "limit_per_host": limit_per_host,
+            "ttl_dns_cache": ttl_dns_cache,
+            "loop": loop,
         }
 
-        
-    async def make_request(self, request_data, *, timeout = None):
+    async def make_request(self, request_data, *, timeout=None):
         if self._session is None or self._session.closed:
             raise RuntimeError("Session is not started. Call start() first.")
-    
+
         if timeout is not None:
             timeout = ClientTimeout(total=float(timeout))
 
@@ -48,21 +45,20 @@ class AiohttpSession(AsyncIoSession):
                 request_data.url,
                 headers=request_data.headers,
                 json=request_data.json_data,
-                timeout=timeout
-                ) as resp:
-
+                timeout=timeout,
+            ) as resp:
                 return resp.status, await resp.text()
         except asyncio.TimeoutError as e:
             if isinstance(e, TimeoutError):
                 raise
             raise TimeoutError(str(e)) from e
-            
+
     async def start(self):
         if self._session is None or self._session.closed:
             self._session = ClientSession(
-                connector=TCPConnector(**self._connector_init), 
-                timeout=self._timeout, 
-                raise_for_status=False 
+                connector=TCPConnector(**self._connector_init),
+                timeout=self._timeout,
+                raise_for_status=False,
             )
 
     async def stop(self):

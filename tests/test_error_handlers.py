@@ -27,6 +27,7 @@ def _async_client(async_factory, **kw):
 
 # --- dispatch ------------------------------------------------------------
 
+
 def test_handler_receives_error_client_and_method(sync_factory):
     seen = []
     client = _sync_client(sync_factory, error_handlers={BadRequest: lambda *a: seen.append(a)})
@@ -35,7 +36,7 @@ def test_handler_receives_error_client_and_method(sync_factory):
     with pytest.raises(BadRequest):
         client(method)
 
-    (error, passed_client, passed_method), = seen
+    ((error, passed_client, passed_method),) = seen
     assert isinstance(error, BadRequest)
     assert passed_client is client
     assert passed_method is method
@@ -118,12 +119,11 @@ def test_no_handlers_registered_is_a_clean_passthrough(sync_factory):
 
 # --- method-scoped handlers ------------------------------------------------
 
+
 def test_method_scoped_handler_fires_for_its_method(sync_factory):
     fired = []
     client = _sync_client(sync_factory)
-    client.add_error_handler(
-        BadRequest, lambda *a: fired.append(1), methods=[GetBalance]
-    )
+    client.add_error_handler(BadRequest, lambda *a: fired.append(1), methods=[GetBalance])
 
     with pytest.raises(BadRequest):
         client(GetBalance())
@@ -136,9 +136,7 @@ def test_method_scoped_handler_does_not_fire_for_other_methods(sync_factory):
 
     fired = []
     client = _sync_client(sync_factory)
-    client.add_error_handler(
-        BadRequest, lambda *a: fired.append(1), methods=[AvailableCountries]
-    )
+    client.add_error_handler(BadRequest, lambda *a: fired.append(1), methods=[AvailableCountries])
 
     with pytest.raises(BadRequest):
         client(GetBalance())
@@ -153,9 +151,7 @@ def test_method_scoped_handler_wins_over_method_less_handler(sync_factory):
         session_factory=sync_factory(responses=[(400, ERR_BODY)]),
         error_handlers={BadRequest: lambda *a: fired.append("generic")},
     )
-    client.add_error_handler(
-        BadRequest, lambda *a: fired.append("scoped"), methods=[GetBalance]
-    )
+    client.add_error_handler(BadRequest, lambda *a: fired.append("scoped"), methods=[GetBalance])
 
     with pytest.raises(BadRequest):
         client(GetBalance())
@@ -183,6 +179,7 @@ def test_method_less_handler_still_catches_a_different_method(sync_factory):
 
 
 # --- isolation -----------------------------------------------------------
+
 
 def test_handler_exception_does_not_mask_the_original_error(sync_factory):
     def exploding(error, client, method):
@@ -218,6 +215,7 @@ def test_successful_call_never_invokes_a_handler(sync_factory):
 
 
 # --- sync/async interop --------------------------------------------------
+
 
 def test_sync_client_runs_a_sync_handler(sync_factory):
     fired = []
@@ -268,6 +266,7 @@ async def test_async_client_runs_an_async_handler(async_factory):
 
 
 # --- awaitable runner ----------------------------------------------------
+
 
 def test_async_handler_from_sync_client_inside_running_loop_needs_runner(sync_factory):
     """Without a runner, an async handler cannot be driven from inside an
@@ -342,6 +341,7 @@ def test_runner_is_not_created_without_the_flag(sync_factory):
 
 
 # --- per-call error_handlers ------------------------------------------------
+
 
 def test_per_call_handler_fires_alongside_client_handler(sync_factory):
     fired = []

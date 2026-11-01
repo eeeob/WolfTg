@@ -7,25 +7,25 @@ from .session import Session
 
 class RequestsSession(Session):
     def __init__(
-        self, 
-        *args, 
-        pool_connections: int = 10, 
-        pool_maxsize: int = 30, 
-        **kw, 
-        ) -> None:
+        self,
+        *args,
+        pool_connections: int = 10,
+        pool_maxsize: int = 30,
+        **kw,
+    ) -> None:
 
         super().__init__(*args, **kw)
 
         self._session: ReqSession | None = None
         self._adapter_init = {
-            "pool_connections": pool_connections, 
-            "pool_maxsize": pool_maxsize, 
+            "pool_connections": pool_connections,
+            "pool_maxsize": pool_maxsize,
         }
 
-    def make_request(self, request_data, *, timeout = None):
+    def make_request(self, request_data, *, timeout=None):
         if self._session is None:
             raise RuntimeError("Session is not started. Call start() first.")
-    
+
         if timeout is None:
             timeout = self.timeout
 
@@ -37,8 +37,8 @@ class RequestsSession(Session):
                 request_data.url,
                 headers=request_data.headers,
                 json=request_data.json_data,
-                timeout=timeout
-                )
+                timeout=timeout,
+            )
         except ReqTimeout as e:
             raise TimeoutError(str(e)) from e
 

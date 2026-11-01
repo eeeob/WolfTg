@@ -12,7 +12,6 @@ ERRORS = (BASE / "compiler/errors/source.json", f"{BASE_URL}/api/json_errors", 5
 SCHEMA = (BASE / "compiler/schema/source.json", f"{BASE_URL}/api/json_schema", 5, "start")
 
 
-
 def import_module_from_path(path: Path) -> ModuleType:
     spec = importlib.util.spec_from_file_location(path.stem, path)
 
@@ -24,6 +23,7 @@ def import_module_from_path(path: Path) -> ModuleType:
 
     return module
 
+
 def start():
     for file, url, timeout, func_name in (ERRORS, SCHEMA):
         try:
@@ -33,10 +33,7 @@ def start():
             print(e)
             continue
 
-        file.write_text(
-            json.dumps(r.json(), indent=4, ensure_ascii=False), 
-            encoding="utf-8"
-        )
+        file.write_text(json.dumps(r.json(), indent=4, ensure_ascii=False), encoding="utf-8")
 
         try:
             module = import_module_from_path(file.with_name("compiler.py"))
@@ -45,9 +42,5 @@ def start():
             print(e)
 
 
-
 if __name__ == "__main__":
     start()
-
-
-

@@ -15,15 +15,14 @@ if TYPE_CHECKING:
     from ..client import AsyncClient
 
 
-
 log = logging.getLogger(__name__)
-
 
 
 class AsyncIoSession(BaseSession["AsyncClient"]):
     if TYPE_CHECKING:
         check_response = to_coroutine(BaseSession._parse_and_validate_response)
     else:
+
         async def check_response(self, *args, **kw):
             return await to_thread(self._parse_and_validate_response, *args, log_exc=False, **kw)
 
@@ -33,7 +32,7 @@ class AsyncIoSession(BaseSession["AsyncClient"]):
         retries: int | None = None,
         timeout: Number | None = None,
         sleep_threshold: Number | None = None,
-        ) -> ApiType:
+    ) -> ApiType:
 
         retries, sleep_threshold, req_data = self._resolve_call_params(
             api_method, retries, sleep_threshold
@@ -46,8 +45,7 @@ class AsyncIoSession(BaseSession["AsyncClient"]):
                 status_code, content = await self.make_request(req_data, timeout=timeout)
             except TimeoutError:
                 log.warning(
-                    "Attempt %d/%d timed out | request=%s timeout=%s",
-                    i, retries, req_data, timeout
+                    "Attempt %d/%d timed out | request=%s timeout=%s", i, retries, req_data, timeout
                 )
                 continue
 
@@ -61,10 +59,12 @@ class AsyncIoSession(BaseSession["AsyncClient"]):
 
                 log.warning(
                     "Rate limited, sleeping | request=%s retry_after=%s attempt=%d/%d",
-                    req_data, retry_after, i, retries
+                    req_data,
+                    retry_after,
+                    i,
+                    retries,
                 )
                 await asyncio.sleep(retry_after)
-
 
         raise TimeoutError(f"Failed after {retries} retries for {req_data}")
 

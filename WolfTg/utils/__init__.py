@@ -1,6 +1,4 @@
 from . import typings
 
 
-__all__ = (
-    "typings", 
-)
+__all__ = ("typings",)

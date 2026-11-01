@@ -17,12 +17,12 @@ if TYPE_CHECKING:
 
 SessionT = TypeVar("SessionT", bound="BaseSession")
 ErrorHandler: TypeAlias = MaybeCoroutineCallable[
-    [Exception, Union["AsyncClient", "Client"], "ApiMethod"],
-    Any
-    ]
-NormalizedErrorHandlers: TypeAlias = dict[type[Exception], dict[type[ApiMethod] | None, ErrorHandler]]
+    [Exception, Union["AsyncClient", "Client"], "ApiMethod"], Any
+]
+NormalizedErrorHandlers: TypeAlias = dict[
+    type[Exception], dict[type[ApiMethod] | None, ErrorHandler]
+]
 ErrorHandlersArg: TypeAlias = dict[type[Exception], ErrorHandler] | NormalizedErrorHandlers
-
 
 
 class BaseClient(ABC, Generic[SessionT]):
@@ -35,7 +35,7 @@ class BaseClient(ABC, Generic[SessionT]):
         config: ApiConfig = api_config,
         context: dict[str, Any] | None = None,
         error_handlers: ErrorHandlersArg | None = None,
-        ) -> None:
+    ) -> None:
 
         self.config = config
         self.session: SessionT = session
@@ -44,7 +44,9 @@ class BaseClient(ABC, Generic[SessionT]):
         # means "any method" -- how a plain handler value is stored, and the
         # same key `add_error_handler` falls back to when no `methods` is
         # given. The constructor also accepts an already-nested dict directly.
-        self.error_handlers: NormalizedErrorHandlers = self._normalize_error_handlers(error_handlers)
+        self.error_handlers: NormalizedErrorHandlers = self._normalize_error_handlers(
+            error_handlers
+        )
 
         self.__api_key = api_key
         self.__context: dict[str, Any] = dict(context or {})
@@ -65,7 +67,7 @@ class BaseClient(ABC, Generic[SessionT]):
     @staticmethod
     def _normalize_error_handlers(
         error_handlers: ErrorHandlersArg | None,
-        ) -> NormalizedErrorHandlers:
+    ) -> NormalizedErrorHandlers:
         """Normalize either accepted shape into method-type -> handler buckets.
 
         Accepts a plain `{exc_type: handler}` mapping (applies to every
@@ -79,7 +81,12 @@ class BaseClient(ABC, Generic[SessionT]):
                 if isinstance(value, dict)
                 else {None: value}
                 if callable(value)
-                else validation(False, TypeError("error_handlers values must be callables or dictionaries of method types to callables"))
+                else validation(
+                    False,
+                    TypeError(
+                        "error_handlers values must be callables or dictionaries of method types to callables"
+                    ),
+                )
             )
             for exc_type, value in (error_handlers or {}).items()
         }
@@ -97,7 +104,7 @@ class BaseClient(ABC, Generic[SessionT]):
         exc_type: type[Exception],
         handler: ErrorHandler,
         methods: Iterable[type[ApiMethod]] | None = None,
-        ) -> None:
+    ) -> None:
         """Register a handler for `exc_type`.
 
         With `methods` omitted, the handler applies to every `ApiMethod`.
@@ -121,7 +128,7 @@ class BaseClient(ABC, Generic[SessionT]):
         error: Exception,
         method: ApiMethod | type[ApiMethod] | None = None,
         extra: NormalizedErrorHandlers | None = None,
-        ) -> ErrorHandler | None:
+    ) -> ErrorHandler | None:
         """Resolve the handler for `error` (optionally scoped to `method`).
 
         `extra` is consulted before `self.error_handlers` at each exception
@@ -133,10 +140,7 @@ class BaseClient(ABC, Generic[SessionT]):
             return None
 
         method_type = (
-            method if isinstance(method, type)
-            else type(method)
-            if method is not None
-            else None
+            method if isinstance(method, type) else type(method) if method is not None else None
         )
 
         for cls in type(error).__mro__:
