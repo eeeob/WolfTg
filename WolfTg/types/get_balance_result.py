@@ -2,8 +2,8 @@
 # Do not edit manually.
 
 from typing import Dict
+from pytrove.typings import Number
 
-from ..utils.typings import Number
 from ..enums import BalanceType
 from .base import ApiObject
 

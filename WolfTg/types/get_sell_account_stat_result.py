@@ -2,8 +2,9 @@
 # Do not edit manually.
 
 from typing import Literal, Optional
+from pytrove.typings import Number
 
-from ..utils.typings import Number, ValidPhoneNumber
+from ..utils.typings import ValidPhoneNumber
 from .base import ApiObject
 
 class GetSellAccountStatResult(ApiObject):

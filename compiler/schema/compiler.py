@@ -85,8 +85,9 @@ METHOD_BASE = "ApiMethod"
 ENUM_BASE = "StrEnum"
 
 BASE_MODULE = f".{KEPT_MODULE}"
-COMPAT_MODULE = ".._compat"
 TYPINGS_MODULE = "..utils.typings"
+# الأنواع الخارجية تُستورد من مكتبتها الأصلية مباشرة، لا عبر WolfTg.utils.
+PYTROVE_TYPINGS_MODULE = "pytrove.typings"
 ENUM_STDLIB_MODULE = "enum"
 ENUM_AUTO = "auto"
 
@@ -149,9 +150,8 @@ TYPING_NAMES = frozenset((
     ANY_TYPE, DICT_TYPE, LITERAL_TYPE, OPTIONAL_TYPE, UNION_TYPE, "List", "Tuple",
 ))
 
-# Imported from TYPINGS_MODULE. `Number` arrives there from `pytrove.typings`,
-# which `WolfTg.utils.typings` re-exports wholesale.
-SCALAR_NAMES = frozenset(SCALAR_HINTS.values()) | {NUMBER_TYPE}
+# تُستورد من TYPINGS_MODULE؛ أما `Number` فمن PYTROVE_TYPINGS_MODULE مباشرة.
+SCALAR_NAMES = frozenset(SCALAR_HINTS.values())
 
 # Import blocks, in the order they are written out. Anything unlisted (a
 # sibling module in the same package) sorts after these, alphabetically.
@@ -159,7 +159,7 @@ IMPORT_ORDER = (
     TYPING_MODULE,
     PYDANTIC_MODULE,
     ENUM_STDLIB_MODULE,
-    COMPAT_MODULE,
+    PYTROVE_TYPINGS_MODULE,
     TYPINGS_MODULE,
     f"..{ENUM_PACKAGE}",
     f"..{TYPE_PACKAGE}",
@@ -396,6 +396,9 @@ class Imports:
         if symbol in TYPING_NAMES:
             self.add(TYPING_MODULE, symbol)
 
+        elif symbol == NUMBER_TYPE:
+            self.add(PYTROVE_TYPINGS_MODULE, symbol)
+
         elif symbol in SCALAR_NAMES:
             self.add(TYPINGS_MODULE, symbol)
 
@@ -475,7 +478,7 @@ class Enum:
 
     def render(self, imports: Imports) -> str:
         imports.add(ENUM_STDLIB_MODULE, ENUM_AUTO)
-        imports.add(COMPAT_MODULE, ENUM_BASE)
+        imports.add(BASE_MODULE, ENUM_BASE)
 
         members = "\n".join(f"{INDENT}{value.upper()} = {ENUM_AUTO}()" for value in self.values)
         return f"class {self.name}({ENUM_BASE}):\n{members}"
@@ -1017,7 +1020,7 @@ def start() -> None:
     for package in PACKAGES:
         units = [u for u in registry.units if u.package == package]
 
-        # Each package keeps a hand-written module; only enums has none.
+        # كل حزمة لها وحدة base.py يدوية؛ enums/base.py لا يصدّر شيئاً (`__all__ = ()`) فلا يدخل الـ __init__.
         kept = base_exports(package)
         modules = [u.module for u in units] + ([KEPT_MODULE] if kept else [])
         exported = [u.name for u in units if not u.name.startswith(PRIVATE_PREFIX)] + kept

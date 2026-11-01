@@ -10,7 +10,7 @@ from enum import auto
 
 import pytest
 
-from WolfTg._compat import Never, Self, StrEnum
+from WolfTg.enums.base import StrEnum
 from WolfTg.enums import (
     AccountOperation,
     AccountSection,
@@ -22,9 +22,7 @@ from WolfTg.enums import (
 from WolfTg.methods import BuySessions
 
 
-def test_compat_exports_are_importable():
-    assert Never is not None
-    assert Self is not None
+def test_strenum_base_is_importable():
     assert StrEnum is not None
 
 

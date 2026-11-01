@@ -4,8 +4,14 @@ from abc import ABC, abstractmethod
 from typing import Optional, ClassVar, Generic, Type, Any, Dict, TYPE_CHECKING
 from pydantic import BaseModel, ConfigDict, JsonValue, model_validator, PrivateAttr
 
-from .._compat import Self
 from ..types import ApiType
+
+import sys
+
+if sys.version_info >= (3, 11):
+    from typing import Self
+else:
+    from typing_extensions import Self
 
 
 class Response(BaseModel, Generic[ApiType]):

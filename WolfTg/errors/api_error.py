@@ -1,9 +1,14 @@
 from typing import Any, Optional, ClassVar, TYPE_CHECKING
 
-from .._compat import Never
-
 from .exceptions.all import exceptions as exceptions_dict
 from . import exceptions
+
+import sys
+
+if sys.version_info >= (3, 11):
+    from typing import Never
+else:
+    from typing_extensions import Never
 
 if TYPE_CHECKING:
     from ..methods import Response

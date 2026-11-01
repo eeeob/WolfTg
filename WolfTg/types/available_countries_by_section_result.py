@@ -2,8 +2,9 @@
 # Do not edit manually.
 
 from typing import Dict, Union
+from pytrove.typings import Number
 
-from ..utils.typings import Number, ValidRegionCode
+from ..utils.typings import ValidRegionCode
 from .base import ApiObject
 
 class _AvailableCountriesBySectionResultItem(ApiObject):

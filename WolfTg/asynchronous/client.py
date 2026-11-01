@@ -1,14 +1,20 @@
 from typing import Any, Callable, Dict, Optional, Type, Tuple
 
-from .._compat import Self
-from ..utils.typings import Number
-from ..utils import maybe_awaitable
+from pytrove.typings import Number
+from pytrove import maybe_awaitable
 from ..methods import ApiMethod
 from ..types import ApiType
 from ..models import ApiConfig, api_config
 from ..base_client import BaseClient, ErrorHandler, ErrorHandlersArg
 
 from .session import AsyncIoSession, AiohttpSession
+
+import sys
+
+if sys.version_info >= (3, 11):
+    from typing import Self
+else:
+    from typing_extensions import Self
 
 
 

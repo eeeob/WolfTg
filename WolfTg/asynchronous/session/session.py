@@ -1,12 +1,12 @@
 from typing import Optional, TYPE_CHECKING
 
-from ...utils.typings import Number
+from pytrove.typings import Number
 from ...errors import TooManyRequests
 from ...methods import ApiMethod
 from ...types import ApiType
 from ...base_session import BaseSession
 
-from ...utils import to_coroutine, to_thread
+from pytrove import to_coroutine, to_thread
 
 import asyncio
 import logging

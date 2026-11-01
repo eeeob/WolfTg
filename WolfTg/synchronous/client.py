@@ -1,19 +1,26 @@
 from typing import Any, Callable, Dict, Optional, Type, Tuple
 
-from .._compat import Self
-from ..utils.typings import Number
-from ..utils import (
+from pytrove.typings import Number
+from pytrove import (
     iscoroutinefunction_wrapped, 
     safe_call, 
-    run_awaitable_sync, 
-    SyncAwaitableRunner
+    run_awaitable_sync
 )
+# من pytrove.classes لا من الواجهة العليا: الأخيرة تجمعه بـ `*__all__` متداخل لا تراه أدوات الأنواع.
+from pytrove.classes import SyncAwaitableRunner
 from ..methods import ApiMethod
 from ..types import ApiType
 from ..models import ApiConfig, api_config
 from ..base_client import BaseClient, ErrorHandler, ErrorHandlersArg
 
 from .session import Session, RequestsSession
+
+import sys
+
+if sys.version_info >= (3, 11):
+    from typing import Self
+else:
+    from typing_extensions import Self
 
 
 class Client(BaseClient[Session]):

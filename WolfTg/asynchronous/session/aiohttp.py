@@ -1,7 +1,7 @@
 from typing import Optional
 from aiohttp import ClientSession, TCPConnector, ClientTimeout
 
-from ...utils.typings import Number
+from pytrove.typings import Number
 from .session import AsyncIoSession
 
 

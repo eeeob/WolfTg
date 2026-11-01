@@ -1,8 +1,7 @@
 from typing import Annotated, TypeAlias
 from pydantic import AfterValidator
 
-from pytrove.typings import *
-from pytrove.typings import __all__ as all_pytrove
+from pytrove.typings import PhoneNumber, RegionCode
 
 import pytrove as _ut
 
@@ -36,7 +35,6 @@ ValidTgOtpCode: TypeAlias = Annotated[
 
 
 __all__ = (
-    *all_pytrove,
     "ValidPhoneNumber",
     "ValidRegionCode",
     "ValidTgOtpCode",

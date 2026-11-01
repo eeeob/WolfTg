@@ -2,8 +2,9 @@
 # Do not edit manually.
 
 from typing import Dict, Optional
+from pytrove.typings import Number
 
-from ..utils.typings import Number, ValidRegionCode
+from ..utils.typings import ValidRegionCode
 from ..enums import AccountSection
 from .base import ApiObject
 

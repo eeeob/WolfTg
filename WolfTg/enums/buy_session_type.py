@@ -3,7 +3,7 @@
 
 from enum import auto
 
-from .._compat import StrEnum
+from .base import StrEnum
 
 class BuySessionType(StrEnum):
     PYROGRAM = auto()

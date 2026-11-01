@@ -3,8 +3,8 @@ from weakref import WeakValueDictionary
 from abc import ABC
 from typing import Any, Dict, Generic, Iterable, Optional, Type, TypeVar, Union, TypeAlias, TYPE_CHECKING
 
-from .utils.typings import MaybeCoroutineCallable
-from .utils import validation
+from pytrove.typings import MaybeCoroutineCallable
+from pytrove import validation
 from .methods import ApiMethod
 from .models import ApiConfig, api_config
 
