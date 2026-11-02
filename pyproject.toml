@@ -44,11 +44,11 @@ classifiers = [
 ]
 
 # Each floor is the first release with no known vulnerability (Sonatype, 2026-11) unless the
-# comment says otherwise. The async client is the base install; see `sync` for requests.
+# comment says otherwise.
 dependencies = [
     # Models and validation; earlier 2.x releases carry Sonatype advisories.
     "pydantic>=2.14.2,<3.0",
-    # The async transport. Every release before 3.14.4 has known CVEs (up to CVSS 8.7).
+    # The HTTP transport. Every release before 3.14.4 has known CVEs (up to CVSS 8.7).
     "aiohttp[speedups]>=3.14.4,<4.0",
     # Helpers, phone/country validation (the `phone` and `country` extras). 2.0 is the API
     # this package is written against.
@@ -64,13 +64,6 @@ Issues = "https://github.com/eeeob/WolfTg/issues"
 Releases = "https://github.com/eeeob/WolfTg/releases"
 Changelog = "https://github.com/eeeob/WolfTg/blob/main/CHANGELOG.md"
 API = "https://wolf-tg.com/api/docs"
-
-[project.optional-dependencies]
-# The default transport of the sync `Client`; `AsyncClient` needs nothing extra.
-sync = [
-    # Earlier releases carry CVE-2024-47081 and CVE-2026-25645.
-    "requests>=2.33.0,<3.0",
-]
 
 # Tooling is not part of the library, so it lives in dependency groups (PEP 735), not extras:
 # `uv sync` installs them from `uv.lock`. The commands themselves are in the `Makefile`.
@@ -206,7 +199,3 @@ python-version = "3.10"
 python-platform = "linux"
 # Resolves `from support import ...` in tests (pytest puts tests/ on sys.path).
 extra-paths = ["tests"]
-
-[tool.ty.analysis]
-# `requests` comes with the `sync` extra; checking an environment without it must still pass.
-allowed-unresolved-imports = ["requests.**"]

@@ -5,9 +5,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import importlib.util
-import requests
 import json
 import sys
+import urllib.request
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -40,14 +40,15 @@ def start() -> None:
     A failed fetch or generator run is printed and skipped, not raised.
     """
     for file, url, timeout, func_name in (ERRORS, SCHEMA):
+        # urlopen يرمي HTTPError لأي status >= 400، كما كان raise_for_status
         try:
-            r = requests.get(url, timeout=timeout)
-            r.raise_for_status()
+            with urllib.request.urlopen(url, timeout=timeout) as response:
+                data = json.load(response)
         except Exception as e:
             print(e)
             continue
 
-        file.write_text(json.dumps(r.json(), indent=4, ensure_ascii=False), encoding="utf-8")
+        file.write_text(json.dumps(data, indent=4, ensure_ascii=False), encoding="utf-8")
 
         try:
             module = import_module_from_path(file.with_name("compiler.py"))

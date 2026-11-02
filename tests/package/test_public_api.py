@@ -8,7 +8,6 @@ by a user's `from WolfTg.x import *`.
 from __future__ import annotations as _annotations
 
 import importlib
-import importlib.util
 import pathlib
 import pkgutil
 import re
@@ -17,14 +16,6 @@ import pytest
 
 import WolfTg
 
-# The module that imports `requests` directly; without the `sync` extra they cannot load.
-SYNC_ONLY = {"WolfTg.synchronous.session.requests"}
-
-
-def _importable(name: str) -> bool:
-    return name not in SYNC_ONLY or importlib.util.find_spec("requests") is not None
-
-
 # Every module that defines `__all__`, discovered so a new one can't be skipped silently.
 MODULES = [
     name
@@ -32,7 +23,7 @@ MODULES = [
         "WolfTg",
         *(info.name for info in pkgutil.walk_packages(WolfTg.__path__, "WolfTg.")),
     ]
-    if _importable(name) and hasattr(importlib.import_module(name), "__all__")
+    if hasattr(importlib.import_module(name), "__all__")
 ]
 
 # Packages that re-export everything their submodules declare; the rest expose a deliberate subset.

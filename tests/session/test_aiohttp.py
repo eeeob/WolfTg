@@ -13,10 +13,10 @@ from typing import Any, NoReturn, cast
 import aiohttp
 import pytest
 
-from WolfTg import AsyncClient
+from WolfTg import Client
 from WolfTg.methods import GetBalance
 from WolfTg.models import RequestData
-from WolfTg.asynchronous.session.aiohttp import AiohttpSession
+from WolfTg.session import AiohttpSession
 
 if sys.version_info >= (3, 11):
     from typing import Self
@@ -99,7 +99,7 @@ async def test_aiohttp_client_end_to_end_success() -> None:
         async def start(self) -> None:
             self._session = cast("aiohttp.ClientSession", Recording())
 
-    client = AsyncClient(api_key="K", session_factory=Fixed)
+    client = Client(api_key="K", session_factory=Fixed)
     await client.start()
 
     assert (await client(GetBalance())).total == 0
@@ -130,8 +130,8 @@ async def test_aiohttp_per_call_timeout_is_converted() -> None:
     assert seen["timeout"].total == 12.0
 
 
-def test_async_client_forwards_transport_kwargs_end_to_end() -> None:
-    client = AsyncClient(
+def test_client_forwards_transport_kwargs_end_to_end() -> None:
+    client = Client(
         api_key="K",
         session_kwargs={"timeout": 11, "limit": 4},
     )
@@ -161,7 +161,7 @@ async def test_aiohttp_timeouts_are_translated_to_builtin_timeout_error(exc: Exc
         async def start(self) -> None:
             self._session = cast("aiohttp.ClientSession", http)
 
-    client = AsyncClient(api_key="K", session_factory=lambda c, **kw: Fixed(c, retries=3, **kw))
+    client = Client(api_key="K", session_factory=lambda c, **kw: Fixed(c, retries=3, **kw))
     await client.start()
 
     with pytest.raises(TimeoutError):
@@ -177,7 +177,7 @@ async def test_aiohttp_non_timeout_errors_still_propagate() -> None:
         async def start(self) -> None:
             self._session = cast("aiohttp.ClientSession", http)
 
-    client = AsyncClient(api_key="K", session_factory=lambda c, **kw: Fixed(c, retries=3, **kw))
+    client = Client(api_key="K", session_factory=lambda c, **kw: Fixed(c, retries=3, **kw))
     await client.start()
 
     with pytest.raises(aiohttp.ClientConnectionError):
@@ -190,7 +190,7 @@ async def test_aiohttp_non_timeout_errors_still_propagate() -> None:
 
 
 async def test_aiohttp_transport_requires_start() -> None:
-    client = AsyncClient(api_key="K")
+    client = Client(api_key="K")
 
     with pytest.raises(RuntimeError, match="not started"):
         await client(GetBalance())

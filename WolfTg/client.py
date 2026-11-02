@@ -1,48 +1,69 @@
-"""`BaseClient`: logic shared by `Client` and `AsyncClient`, plus error-handler types."""
+"""`Client`: the asyncio entry point to the WolfTg API, plus error-handler types."""
 
 from __future__ import annotations as _annotations
 
 from weakref import WeakValueDictionary
 
-from abc import ABC
-from typing import Any, Generic, TypeVar, Union, TypeAlias, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, TypeAlias
+
+from pytrove import maybe_awaitable, validation
 from pytrove.typings import MaybeCoroutineCallable
-from pytrove import validation
+
 from .methods import ApiMethod
 from .models import ApiConfig, api_config
+from .session import AiohttpSession, Session
 
+import sys
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable
 
-    from .base_session import BaseSession
-    from .asynchronous import AsyncClient
-    from .synchronous import Client
+    from pytrove.typings import Number
+    from .types import ApiType
 
-SessionT = TypeVar("SessionT", bound="BaseSession")
-ErrorHandler: TypeAlias = MaybeCoroutineCallable[
-    [Exception, Union["AsyncClient", "Client"], "ApiMethod"], Any
-]
+if sys.version_info >= (3, 11):
+    from typing import Self
+else:
+    from typing_extensions import Self
+
+
+ErrorHandler: TypeAlias = MaybeCoroutineCallable[[Exception, "Client", "ApiMethod"], Any]
 NormalizedErrorHandlers: TypeAlias = dict[
     type[Exception], dict[type[ApiMethod] | None, ErrorHandler]
 ]
 ErrorHandlersArg: TypeAlias = dict[type[Exception], ErrorHandler] | NormalizedErrorHandlers
 
 
-class BaseClient(ABC, Generic[SessionT]):
-    """Shared, non-async logic for `Client` and `AsyncClient`. Must be subclassed."""
+class Client:
+    """WolfTg API client; await it with an `ApiMethod` to send a request.
+
+    Use it as `async with Client(api_key=...) as client:` so the session is started
+    and closed; from synchronous code, wrap the calls in `asyncio.run(...)`.
+    """
 
     def __init__(
         self,
         api_key: str,
-        session: SessionT,
         config: ApiConfig = api_config,
+        session_factory: Callable[..., Session] = AiohttpSession,
+        session_args: tuple[Any, ...] | None = None,
+        session_kwargs: dict[str, Any] | None = None,
         context: dict[str, Any] | None = None,
         error_handlers: ErrorHandlersArg | None = None,
     ) -> None:
-        """Store the key, config, session, context and error handlers."""
+        """Create the client and its session.
+
+        Args:
+            api_key: The WolfTg API key.
+            config: API base URL and request settings.
+            session_factory: Builds the session; called as
+                `session_factory(client, *session_args, **session_kwargs)`.
+            session_args: Extra positional arguments for `session_factory`.
+            session_kwargs: Extra keyword arguments for `session_factory`.
+            context: Default values merged into every method sent by this client.
+            error_handlers: Handlers keyed by exception type (see `add_error_handler`).
+        """
         self.config = config
-        self.session: SessionT = session
 
         # exception type -> method type -> handler. `None` as the method type
         # means "any method" -- how a plain handler value is stored, and the
@@ -67,6 +88,64 @@ class BaseClient(ABC, Generic[SessionT]):
         # a later object reusing the same id() can't be mistaken for the
         # original since the old entry is already gone by then.
         self.__ctx_applied_ids: WeakValueDictionary[int, ApiMethod] = WeakValueDictionary()
+
+        # آخر خطوة: الـ session_factory يستلم عميلًا مكتمل الإعداد
+        self.session = session_factory(self, *(session_args or ()), **(session_kwargs or {}))
+
+    async def __call__(
+        self,
+        method: ApiMethod[ApiType],
+        retries: int | None = None,
+        timeout: Number | None = None,
+        sleep_threshold: Number | None = None,
+        error_handlers: ErrorHandlersArg | None = None,
+    ) -> ApiType:
+        """Send `method` and return its result.
+
+        Per-call `retries`, `timeout` and `sleep_threshold` override the session
+        defaults. On failure, the matching error handler (from `error_handlers`
+        first, then the client's own) runs and the exception is re-raised.
+        """
+        self._apply_context(method)
+
+        try:
+            return await self.session(
+                method, retries=retries, timeout=timeout, sleep_threshold=sleep_threshold
+            )
+        except Exception as e:
+            handler = self.get_error_handler(
+                e, method, extra=self._normalize_error_handlers(error_handlers)
+            )
+            if handler is not None:
+                await maybe_awaitable(handler, e, self, method, return_exc=True)
+            raise
+
+    async def __aenter__(self) -> Self:
+        """Start the session and return the client."""
+        await self.start()
+        return self
+
+    async def __aexit__(self, *exc_info: object) -> None:
+        """Stop the session."""
+        await self.stop()
+
+    async def start(self) -> None:
+        """Start the underlying session."""
+        await self.session.start()
+
+    async def stop(self) -> None:
+        """Stop the underlying session."""
+        await self.session.stop()
+
+    @property
+    def api_key(self) -> str:
+        """The API key sent with every request."""
+        return self.__api_key
+
+    @property
+    def context(self) -> dict[str, Any]:
+        """Default values merged into every method sent by this client."""
+        return self.__context
 
     @staticmethod
     def _normalize_error_handlers(
@@ -93,16 +172,6 @@ class BaseClient(ABC, Generic[SessionT]):
             )
             for exc_type, value in (error_handlers or {}).items()
         }
-
-    @property
-    def api_key(self) -> str:
-        """The API key sent with every request."""
-        return self.__api_key
-
-    @property
-    def context(self) -> dict[str, Any]:
-        """Default values merged into every method sent by this client."""
-        return self.__context
 
     def add_error_handler(
         self,
@@ -175,7 +244,7 @@ class BaseClient(ABC, Generic[SessionT]):
 
 
 __all__ = (
-    "BaseClient",
+    "Client",
     "ErrorHandler",
     "ErrorHandlersArg",
     "NormalizedErrorHandlers",

@@ -6,31 +6,19 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from support import FakeAsyncSession, FakeSession
+from support import FakeSession
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from support import AsyncFactory, Responses, SyncFactory
+    from support import Responses, SessionFactory
 
 
 @pytest.fixture
-def sync_factory() -> SyncFactory:
+def session_factory() -> SessionFactory:
     """Build a session_factory yielding a FakeSession with given responses/kwargs."""
 
     def make(responses: Responses | None = None, **session_kw: Any) -> Callable[..., FakeSession]:
         return lambda client, **kw: FakeSession(client, responses=responses, **{**session_kw, **kw})
-
-    return make
-
-
-@pytest.fixture
-def async_factory() -> AsyncFactory:
-    def make(
-        responses: Responses | None = None, **session_kw: Any
-    ) -> Callable[..., FakeAsyncSession]:
-        return lambda client, **kw: FakeAsyncSession(
-            client, responses=responses, **{**session_kw, **kw}
-        )
 
     return make

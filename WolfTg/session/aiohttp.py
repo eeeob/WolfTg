@@ -6,14 +6,14 @@ from typing import TYPE_CHECKING, Any, TypedDict
 
 from aiohttp import ClientSession, TCPConnector, ClientTimeout
 
-from .session import AsyncIoSession
+from .session import Session
 
 
 import asyncio
 
 if TYPE_CHECKING:
     from pytrove.typings import Number
-    from ...models import RequestData
+    from ..models import RequestData
 
 
 class _ConnectorInit(TypedDict):
@@ -23,7 +23,7 @@ class _ConnectorInit(TypedDict):
     loop: asyncio.AbstractEventLoop | None
 
 
-class AiohttpSession(AsyncIoSession):
+class AiohttpSession(Session):
     """Async session that sends requests through a pooled `aiohttp.ClientSession`."""
 
     def __init__(
@@ -35,7 +35,7 @@ class AiohttpSession(AsyncIoSession):
         loop: asyncio.AbstractEventLoop | None = None,
         **kw: Any,
     ) -> None:
-        """Store the `TCPConnector` options; `args`/`kw` go to `AsyncIoSession`."""
+        """Store the `TCPConnector` options; `args`/`kw` go to `Session`."""
         super().__init__(*args, **kw)
 
         self._timeout = ClientTimeout(total=float(self.timeout))

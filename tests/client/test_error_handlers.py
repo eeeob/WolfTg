@@ -1,4 +1,4 @@
-"""Error-handler dispatch, sync/async interop, and isolation guarantees.
+"""Error-handler dispatch, sync and async handlers, and isolation guarantees.
 
 Handlers are side-effect hooks: they run, then the original error propagates
 regardless. A handler must never swallow, replace, or mask that error.
@@ -6,12 +6,11 @@ regardless. A handler must never swallow, replace, or mask that error.
 
 from __future__ import annotations as _annotations
 
-import asyncio
 from typing import TYPE_CHECKING, Any, NoReturn
 
 import pytest
 
-from WolfTg import Client, AsyncClient
+from WolfTg import Client
 from WolfTg.methods import AvailableCountries, GetBalance
 from WolfTg.errors import ApiError, BadRequest, InvalidUserId, TooManyRequests
 
@@ -20,29 +19,23 @@ from support import ERR_BODY
 if TYPE_CHECKING:
     from WolfTg.methods import ApiMethod
 
-    from support import AsyncFactory, SyncFactory
+    from support import SessionFactory
 
 
-def _sync_client(sync_factory: SyncFactory, **kw: Any) -> Client:
-    return Client(api_key="K", session_factory=sync_factory(responses=[(400, ERR_BODY)]), **kw)
-
-
-def _async_client(async_factory: AsyncFactory, **kw: Any) -> AsyncClient:
-    return AsyncClient(
-        api_key="K", session_factory=async_factory(responses=[(400, ERR_BODY)]), **kw
-    )
+def _client(session_factory: SessionFactory, **kw: Any) -> Client:
+    return Client(api_key="K", session_factory=session_factory(responses=[(400, ERR_BODY)]), **kw)
 
 
 # --- dispatch ------------------------------------------------------------
 
 
-def test_handler_receives_error_client_and_method(sync_factory: SyncFactory) -> None:
+async def test_handler_receives_error_client_and_method(session_factory: SessionFactory) -> None:
     seen = []
-    client = _sync_client(sync_factory, error_handlers={BadRequest: lambda *a: seen.append(a)})
+    client = _client(session_factory, error_handlers={BadRequest: lambda *a: seen.append(a)})
     method = GetBalance()
 
     with pytest.raises(BadRequest):
-        client(method)
+        await client(method)
 
     ((error, passed_client, passed_method),) = seen
     assert isinstance(error, BadRequest)
@@ -50,12 +43,12 @@ def test_handler_receives_error_client_and_method(sync_factory: SyncFactory) -> 
     assert passed_method is method
 
 
-def test_most_specific_handler_wins_over_base_class(sync_factory: SyncFactory) -> None:
+async def test_most_specific_handler_wins_over_base_class(session_factory: SessionFactory) -> None:
     fired = []
     body = '{"ok": false, "error_id": "INVALID_USER_ID", "message": "bad", "error_value": "x"}'
     client = Client(
         api_key="K",
-        session_factory=sync_factory(responses=[(400, body)]),
+        session_factory=session_factory(responses=[(400, body)]),
         error_handlers={
             ApiError: lambda *a: fired.append("ApiError"),
             BadRequest: lambda *a: fired.append("BadRequest"),
@@ -64,56 +57,56 @@ def test_most_specific_handler_wins_over_base_class(sync_factory: SyncFactory) -
     )
 
     with pytest.raises(InvalidUserId):
-        client(GetBalance())
+        await client(GetBalance())
 
     assert fired == ["InvalidUserId"]
 
 
-def test_base_class_handler_catches_subclass(sync_factory: SyncFactory) -> None:
+async def test_base_class_handler_catches_subclass(session_factory: SessionFactory) -> None:
     fired = []
-    client = _sync_client(sync_factory, error_handlers={ApiError: lambda *a: fired.append(1)})
+    client = _client(session_factory, error_handlers={ApiError: lambda *a: fired.append(1)})
 
     with pytest.raises(BadRequest):
-        client(GetBalance())
+        await client(GetBalance())
 
     assert fired == [1]
 
 
-def test_non_matching_handler_is_not_invoked(sync_factory: SyncFactory) -> None:
+async def test_non_matching_handler_is_not_invoked(session_factory: SessionFactory) -> None:
     fired = []
-    client = _sync_client(
-        sync_factory, error_handlers={TooManyRequests: lambda *a: fired.append(1)}
-    )
+    client = _client(session_factory, error_handlers={TooManyRequests: lambda *a: fired.append(1)})
 
     with pytest.raises(BadRequest):
-        client(GetBalance())
+        await client(GetBalance())
 
     assert fired == []
 
 
-def test_handlers_apply_to_non_api_exceptions_too(sync_factory: SyncFactory) -> None:
+async def test_handlers_apply_to_non_api_exceptions_too(session_factory: SessionFactory) -> None:
     """Handlers key on any Exception, not just ApiError."""
 
     fired = []
     client = Client(
         api_key="K",
-        session_factory=sync_factory(retries=-1),
+        session_factory=session_factory(retries=-1),
         error_handlers={ValueError: lambda *a: fired.append(1)},
     )
 
     with pytest.raises(ValueError):
-        client(GetBalance())
+        await client(GetBalance())
 
     assert fired == [1]
 
 
-def test_add_error_handler_registers_after_construction(sync_factory: SyncFactory) -> None:
+async def test_add_error_handler_registers_after_construction(
+    session_factory: SessionFactory,
+) -> None:
     fired = []
-    client = _sync_client(sync_factory)
+    client = _client(session_factory)
     client.add_error_handler(ApiError, lambda *a: fired.append(1))
 
     with pytest.raises(BadRequest):
-        client(GetBalance())
+        await client(GetBalance())
 
     assert fired == [1]
 
@@ -121,48 +114,54 @@ def test_add_error_handler_registers_after_construction(sync_factory: SyncFactor
 # --- method-scoped handlers ------------------------------------------------
 
 
-def test_method_scoped_handler_fires_for_its_method(sync_factory: SyncFactory) -> None:
+async def test_method_scoped_handler_fires_for_its_method(session_factory: SessionFactory) -> None:
     fired = []
-    client = _sync_client(sync_factory)
+    client = _client(session_factory)
     client.add_error_handler(BadRequest, lambda *a: fired.append(1), methods=[GetBalance])
 
     with pytest.raises(BadRequest):
-        client(GetBalance())
+        await client(GetBalance())
 
     assert fired == [1]
 
 
-def test_method_scoped_handler_does_not_fire_for_other_methods(sync_factory: SyncFactory) -> None:
+async def test_method_scoped_handler_does_not_fire_for_other_methods(
+    session_factory: SessionFactory,
+) -> None:
     fired = []
-    client = _sync_client(sync_factory)
+    client = _client(session_factory)
     client.add_error_handler(BadRequest, lambda *a: fired.append(1), methods=[AvailableCountries])
 
     with pytest.raises(BadRequest):
-        client(GetBalance())
+        await client(GetBalance())
 
     assert fired == []
 
 
-def test_method_scoped_handler_wins_over_method_less_handler(sync_factory: SyncFactory) -> None:
+async def test_method_scoped_handler_wins_over_method_less_handler(
+    session_factory: SessionFactory,
+) -> None:
     fired = []
     client = Client(
         api_key="K",
-        session_factory=sync_factory(responses=[(400, ERR_BODY)]),
+        session_factory=session_factory(responses=[(400, ERR_BODY)]),
         error_handlers={BadRequest: lambda *a: fired.append("generic")},
     )
     client.add_error_handler(BadRequest, lambda *a: fired.append("scoped"), methods=[GetBalance])
 
     with pytest.raises(BadRequest):
-        client(GetBalance())
+        await client(GetBalance())
 
     assert fired == ["scoped"]
 
 
-def test_method_less_handler_still_catches_a_different_method(sync_factory: SyncFactory) -> None:
+async def test_method_less_handler_still_catches_a_different_method(
+    session_factory: SessionFactory,
+) -> None:
     fired = []
     client = Client(
         api_key="K",
-        session_factory=sync_factory(responses=[(400, ERR_BODY)]),
+        session_factory=session_factory(responses=[(400, ERR_BODY)]),
         error_handlers={BadRequest: lambda *a: fired.append("generic")},
     )
     client.add_error_handler(
@@ -170,7 +169,7 @@ def test_method_less_handler_still_catches_a_different_method(sync_factory: Sync
     )
 
     with pytest.raises(BadRequest):
-        client(GetBalance())
+        await client(GetBalance())
 
     assert fired == ["generic"]
 
@@ -178,63 +177,51 @@ def test_method_less_handler_still_catches_a_different_method(sync_factory: Sync
 # --- isolation -----------------------------------------------------------
 
 
-def test_handler_exception_does_not_mask_the_original_error(sync_factory: SyncFactory) -> None:
-    def exploding(error: Exception, client: Client | AsyncClient, method: ApiMethod) -> NoReturn:
+async def test_sync_handler_exception_does_not_mask_the_original_error(
+    session_factory: SessionFactory,
+) -> None:
+    def exploding(error: Exception, client: Client, method: ApiMethod) -> NoReturn:
         msg = "handler exploded"
         raise RuntimeError(msg)
 
-    client = _sync_client(sync_factory, error_handlers={BadRequest: exploding})
-
-    with pytest.raises(BadRequest):
-        client(GetBalance())
-
-
-async def test_async_handler_exception_does_not_mask_original(async_factory: AsyncFactory) -> None:
-    async def exploding(
-        error: Exception, client: Client | AsyncClient, method: ApiMethod
-    ) -> NoReturn:
-        msg = "handler exploded"
-        raise RuntimeError(msg)
-
-    client = _async_client(async_factory, error_handlers={BadRequest: exploding})
+    client = _client(session_factory, error_handlers={BadRequest: exploding})
 
     with pytest.raises(BadRequest):
         await client(GetBalance())
 
 
-def test_successful_call_never_invokes_a_handler(sync_factory: SyncFactory) -> None:
+async def test_async_handler_exception_does_not_mask_the_original_error(
+    session_factory: SessionFactory,
+) -> None:
+    async def exploding(error: Exception, client: Client, method: ApiMethod) -> NoReturn:
+        msg = "handler exploded"
+        raise RuntimeError(msg)
+
+    client = _client(session_factory, error_handlers={BadRequest: exploding})
+
+    with pytest.raises(BadRequest):
+        await client(GetBalance())
+
+
+async def test_successful_call_never_invokes_a_handler(session_factory: SessionFactory) -> None:
     fired = []
     client = Client(
         api_key="K",
-        session_factory=sync_factory(),
+        session_factory=session_factory(),
         error_handlers={Exception: lambda *a: fired.append(1)},
     )
 
-    client(GetBalance())
+    await client(GetBalance())
 
     assert fired == []
 
 
-# --- sync/async interop --------------------------------------------------
+# --- sync and async handlers ------------------------------------------
 
 
-def test_sync_client_runs_an_async_handler(sync_factory: SyncFactory) -> None:
+async def test_client_runs_a_sync_handler(session_factory: SessionFactory) -> None:
     fired = []
-
-    async def handler(error: Exception, client: Client | AsyncClient, method: ApiMethod) -> None:
-        fired.append(1)
-
-    client = _sync_client(sync_factory, error_handlers={BadRequest: handler})
-
-    with pytest.raises(BadRequest):
-        client(GetBalance())
-
-    assert fired == [1]
-
-
-async def test_async_client_runs_a_sync_handler(async_factory: AsyncFactory) -> None:
-    fired = []
-    client = _async_client(async_factory, error_handlers={BadRequest: lambda *a: fired.append(1)})
+    client = _client(session_factory, error_handlers={BadRequest: lambda *a: fired.append(1)})
 
     with pytest.raises(BadRequest):
         await client(GetBalance())
@@ -242,137 +229,88 @@ async def test_async_client_runs_a_sync_handler(async_factory: AsyncFactory) -> 
     assert fired == [1]
 
 
-async def test_async_client_runs_an_async_handler(async_factory: AsyncFactory) -> None:
+async def test_client_runs_an_async_handler(session_factory: SessionFactory) -> None:
     fired = []
 
-    async def handler(error: Exception, client: Client | AsyncClient, method: ApiMethod) -> None:
+    async def handler(error: Exception, client: Client, method: ApiMethod) -> None:
         fired.append(1)
 
-    client = _async_client(async_factory, error_handlers={BadRequest: handler})
+    client = _client(session_factory, error_handlers={BadRequest: handler})
 
     with pytest.raises(BadRequest):
         await client(GetBalance())
 
     assert fired == [1]
-
-
-# --- awaitable runner ----------------------------------------------------
-
-
-def test_async_handler_from_sync_client_inside_running_loop_needs_runner(
-    sync_factory: SyncFactory,
-) -> None:
-    """Without a runner, an async handler cannot be driven from inside an
-    already-running loop (asyncio.run would deadlock), so it is skipped and
-    logged. `use_awaitable_runner=True` is the supported remedy."""
-
-    fired = []
-
-    async def handler(error: Exception, client: Client | AsyncClient, method: ApiMethod) -> None:
-        fired.append(1)
-
-    async def main() -> list[int]:
-        client = _sync_client(sync_factory, error_handlers={BadRequest: handler})
-        with pytest.raises(BadRequest):
-            client(GetBalance())
-        return fired
-
-    assert asyncio.run(main()) == []
-
-
-def test_awaitable_runner_drives_async_handler_inside_running_loop(
-    sync_factory: SyncFactory,
-) -> None:
-    fired = []
-
-    async def handler(error: Exception, client: Client | AsyncClient, method: ApiMethod) -> None:
-        fired.append(1)
-
-    async def main() -> list[int]:
-        with _sync_client(
-            sync_factory, error_handlers={BadRequest: handler}, use_awaitable_runner=True
-        ) as client:
-            with pytest.raises(BadRequest):
-                client(GetBalance())
-        return fired
-
-    assert asyncio.run(main()) == [1]
 
 
 # --- per-call error_handlers ------------------------------------------------
 
 
-def test_per_call_handler_fires_alongside_client_handler(sync_factory: SyncFactory) -> None:
+async def test_per_call_handler_fires_alongside_client_handler(
+    session_factory: SessionFactory,
+) -> None:
     fired = []
-    client = _sync_client(
-        sync_factory, error_handlers={BadRequest: lambda *a: fired.append("client")}
+    client = _client(
+        session_factory, error_handlers={BadRequest: lambda *a: fired.append("client")}
     )
 
     with pytest.raises(BadRequest):
-        client(GetBalance(), error_handlers={BadRequest: lambda *a: fired.append("call")})
+        await client(GetBalance(), error_handlers={BadRequest: lambda *a: fired.append("call")})
 
     assert fired == ["call"]
 
 
-def test_per_call_handler_works_with_no_client_handlers_registered(
-    sync_factory: SyncFactory,
+async def test_per_call_handler_works_with_no_client_handlers_registered(
+    session_factory: SessionFactory,
 ) -> None:
     fired = []
-    client = _sync_client(sync_factory)
-
-    with pytest.raises(BadRequest):
-        client(GetBalance(), error_handlers={BadRequest: lambda *a: fired.append(1)})
-
-    assert fired == [1]
-
-
-def test_per_call_handler_does_not_leak_into_later_calls(sync_factory: SyncFactory) -> None:
-    fired = []
-    client = Client(
-        api_key="K", session_factory=sync_factory(responses=[(400, ERR_BODY), (400, ERR_BODY)])
-    )
-
-    with pytest.raises(BadRequest):
-        client(GetBalance(), error_handlers={BadRequest: lambda *a: fired.append(1)})
-
-    with pytest.raises(BadRequest):
-        client(GetBalance())
-
-    assert fired == [1]
-
-
-def test_per_call_handler_falls_back_to_client_handler_for_other_types(
-    sync_factory: SyncFactory,
-) -> None:
-    fired = []
-    client = _sync_client(
-        sync_factory, error_handlers={ApiError: lambda *a: fired.append("client")}
-    )
-
-    with pytest.raises(BadRequest):
-        client(GetBalance(), error_handlers={TooManyRequests: lambda *a: fired.append("call")})
-
-    assert fired == ["client"]
-
-
-def test_per_call_handler_can_be_method_scoped(sync_factory: SyncFactory) -> None:
-    fired = []
-    client = _sync_client(sync_factory)
-
-    with pytest.raises(BadRequest):
-        client(
-            GetBalance(),
-            error_handlers={BadRequest: {AvailableCountries: lambda *a: fired.append("scoped")}},
-        )
-
-    assert fired == []
-
-
-async def test_per_call_handler_works_on_async_client(async_factory: AsyncFactory) -> None:
-    fired = []
-    client = _async_client(async_factory)
+    client = _client(session_factory)
 
     with pytest.raises(BadRequest):
         await client(GetBalance(), error_handlers={BadRequest: lambda *a: fired.append(1)})
 
     assert fired == [1]
+
+
+async def test_per_call_handler_does_not_leak_into_later_calls(
+    session_factory: SessionFactory,
+) -> None:
+    fired = []
+    client = Client(
+        api_key="K", session_factory=session_factory(responses=[(400, ERR_BODY), (400, ERR_BODY)])
+    )
+
+    with pytest.raises(BadRequest):
+        await client(GetBalance(), error_handlers={BadRequest: lambda *a: fired.append(1)})
+
+    with pytest.raises(BadRequest):
+        await client(GetBalance())
+
+    assert fired == [1]
+
+
+async def test_per_call_handler_falls_back_to_client_handler_for_other_types(
+    session_factory: SessionFactory,
+) -> None:
+    fired = []
+    client = _client(session_factory, error_handlers={ApiError: lambda *a: fired.append("client")})
+
+    with pytest.raises(BadRequest):
+        await client(
+            GetBalance(), error_handlers={TooManyRequests: lambda *a: fired.append("call")}
+        )
+
+    assert fired == ["client"]
+
+
+async def test_per_call_handler_can_be_method_scoped(session_factory: SessionFactory) -> None:
+    fired = []
+    client = _client(session_factory)
+
+    with pytest.raises(BadRequest):
+        await client(
+            GetBalance(),
+            error_handlers={BadRequest: {AvailableCountries: lambda *a: fired.append("scoped")}},
+        )
+
+    assert fired == []
