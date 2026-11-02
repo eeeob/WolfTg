@@ -33,8 +33,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `WolfTg.methods.buy` / `.sell` / `.others`, `WolfTg.types.buy` / `.sell` / `.others`,
   `WolfTg.enums.others` and `WolfTg.enums.account_and_session` modules are gone. Import
   from `WolfTg.methods`, `WolfTg.types` and `WolfTg.enums`.
-- **Breaking:** phone numbers are validated but no longer normalized to E.164; they are
-  sent as given.
 - `SellAccount.section` is optional.
 - The version is defined in `WolfTg/__init__.py` (`WolfTg.__version__`).
 - Development tooling moved to `uv` (PEP 735 dependency groups, `uv.lock`), with `ruff`

@@ -8,9 +8,12 @@ from WolfTg.methods import GetCodeAccount, BuyAccount, SetCodeAccount
 # --- phone numbers -------------------------------------------------------
 
 
-def test_valid_phone_number_is_normalized() -> None:
-    method = GetCodeAccount(phone_number="+14155552671")
-    assert method.phone_number.startswith("+1")
+@pytest.mark.parametrize(
+    "value", ["+14155552671", "0014155552671", "14155552671", "+1 415-555-2671"]
+)
+def test_valid_phone_number_is_normalized_to_e164(value: str) -> None:
+    """Regression: numbers were validated but sent as typed instead of in E.164."""
+    assert GetCodeAccount(phone_number=value).phone_number == "+14155552671"
 
 
 @pytest.mark.parametrize("value", ["not-a-phone", "", "12", "+9999999999999999"])

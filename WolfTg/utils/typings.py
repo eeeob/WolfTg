@@ -9,16 +9,8 @@ from pytrove.typings import PhoneNumber, RegionCode
 
 import pytrove as _ut
 
-ValidPhoneNumber: TypeAlias = Annotated[
-    PhoneNumber,
-    AfterValidator(
-        lambda v: (
-            v
-            if _ut.is_phone_number(v)
-            else _ut.validation(False, ValueError("Invalid phone number"))
-        )
-    ),
-]
+# parse_phone يتحقق ويعيد الرقم بصيغة E.164 (`0014155552671` → `+14155552671`)
+ValidPhoneNumber: TypeAlias = Annotated[PhoneNumber, AfterValidator(_ut.parse_phone)]
 ValidRegionCode: TypeAlias = Annotated[
     RegionCode,
     AfterValidator(
