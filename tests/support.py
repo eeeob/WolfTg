@@ -2,11 +2,18 @@
 
 from __future__ import annotations as _annotations
 
+import importlib.util
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, TypeAlias
 
+import pytest
+
 from WolfTg.synchronous.session.session import Session
 from WolfTg.asynchronous.session.session import AsyncIoSession
+
+# The sync client needs the `sync` extra; its tests skip without it (`make test-minimal`).
+HAS_REQUESTS = importlib.util.find_spec("requests") is not None
+needs_sync = pytest.mark.skipif(not HAS_REQUESTS, reason="needs the sync extra (requests)")
 
 if TYPE_CHECKING:
     from pytrove.typings import Number

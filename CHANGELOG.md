@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Breaking:** depends on `pytrove>=2.0` instead of `aldheeb-pytools`.
+- **Breaking:** `requests` is no longer installed by default: the base install is the async
+  client (`aiohttp`). Install `WolfTg[sync]` for the sync `Client`'s default `requests`
+  transport; without it, `import WolfTg` still works and creating a `Client` without a
+  custom `session_factory` raises `ImportError` naming the extra.
 - **Breaking:** WolfTg no longer re-exports `pytrove` (or anything else); import helpers
   such as `safe_call` or `Number` from `pytrove` / `pytrove.typings`.
 - **Breaking:** `WolfTg.typings` now holds the validated field types `ValidPhoneNumber`,

@@ -8,9 +8,9 @@ import pytest
 
 from WolfTg import Client, AsyncClient
 from WolfTg.methods import GetBalance
-from WolfTg.synchronous.session.requests import RequestsSession
+from WolfTg.synchronous.session import RequestsSession
 
-from support import FakeSession
+from support import FakeSession, needs_sync
 
 if TYPE_CHECKING:
     from support import AsyncFactory, SyncFactory
@@ -69,6 +69,7 @@ def test_session_kwargs_reach_the_session(sync_factory: SyncFactory) -> None:
     assert client.session.timeout == 7
 
 
+@needs_sync
 def test_session_args_reach_the_session() -> None:
     seen: dict[str, tuple[Any, ...]] = {}
 

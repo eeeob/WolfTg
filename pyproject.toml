@@ -50,7 +50,6 @@ classifiers = [
 ]
 
 dependencies = [
-    "requests>=2.32,<3.0",
     "pydantic>=2.7,<3.0",
     "aiohttp[speedups]>=3.9,<4.0",
     "pytrove[country,phone]>=2.0.0,<3.0.0",
@@ -64,6 +63,12 @@ Issues = "https://github.com/eeeob/WolfTg/issues"
 API = "https://wolf-tg.com/api/docs"
 Changelog = "https://github.com/eeeob/WolfTg/blob/main/CHANGELOG.md"
 Releases = "https://github.com/eeeob/WolfTg/releases"
+
+[project.optional-dependencies]
+# The sync `Client` (requests transport); the async `AsyncClient` needs no extra.
+sync = [
+    "requests>=2.32,<3.0",
+]
 
 
 [dependency-groups]
@@ -153,3 +158,7 @@ python-version = "3.10"
 # Lets ty resolve `from support import ...` in tests (pytest puts tests/ on sys.path).
 extra-paths = ["tests"]
 python-platform = "linux"
+
+[tool.ty.analysis]
+# `requests` comes with the `sync` extra; checking an env without it must still pass.
+allowed-unresolved-imports = ["requests.**"]

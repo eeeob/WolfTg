@@ -9,6 +9,9 @@ from __future__ import annotations as _annotations
 from typing import Any, NoReturn, cast
 
 import pytest
+
+pytest.importorskip("requests", reason="needs the sync extra (requests)")
+
 import requests
 from requests.adapters import HTTPAdapter
 

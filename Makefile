@@ -1,5 +1,5 @@
 .POSIX:
-.PHONY: help install lint format typecheck test test-floor test-ceil check regen build clean
+.PHONY: help install lint format typecheck test test-minimal test-floor test-ceil check regen build clean
 
 help:
 	@echo "Targets:"
@@ -8,6 +8,7 @@ help:
 	@echo "  format      Format with ruff and apply ruff fixes"
 	@echo "  typecheck   Run ty check"
 	@echo "  test        Run the test suite against uv.lock"
+	@echo "  test-minimal Run tests without extras (sync tests needing requests skip)"
 	@echo "  test-floor  Run tests on Python 3.10 with the lowest direct dependencies"
 	@echo "  test-ceil   Run tests on Python 3.14 with the newest dependencies (uv.lock untouched)"
 	@echo "  check       Run lint, typecheck and test"
@@ -16,7 +17,7 @@ help:
 	@echo "  clean       Remove build artefacts and tool caches"
 
 install:
-	uv sync
+	uv sync --all-extras
 
 lint:
 	uv run --locked ruff check .
@@ -27,17 +28,20 @@ format:
 	uv run ruff check --fix .
 
 typecheck:
-	uv run --locked ty check
+	uv run --locked --all-extras ty check
 
 test:
-	uv run --locked python -m pytest -q
+	uv run --locked --all-extras python -m pytest -q
+
+test-minimal:
+	uv run --locked --isolated --no-dev --group test python -m pytest -q
 
 test-floor:
-	uv run --python 3.10 --isolated --resolution lowest-direct --group test python -m pytest -q
+	uv run --python 3.10 --isolated --resolution lowest-direct --all-extras --group test python -m pytest -q
 
 # Resolves the newest allowed versions in a throwaway env without rewriting uv.lock (CI runs `uv lock --upgrade` instead).
 test-ceil:
-	uv run --python 3.14 --isolated --upgrade --group test python -m pytest -q
+	uv run --python 3.14 --isolated --upgrade --all-extras --group test python -m pytest -q
 
 check: lint typecheck test
 

@@ -29,7 +29,7 @@ jobs:
         uses: astral-sh/setup-uv@v7
 
       - name: Run tests
-        run: uv run --locked --python ${{ matrix.python-version }} python -m pytest -q
+        run: uv run --locked --all-extras --python ${{ matrix.python-version }} python -m pytest -q
 
   lint:
     runs-on: ubuntu-latest
@@ -60,7 +60,7 @@ jobs:
         uses: astral-sh/setup-uv@v7
 
       - name: Ty check
-        run: uv run --locked ty check
+        run: uv run --locked --all-extras ty check
 
   test-floor:
     runs-on: ubuntu-latest
@@ -75,7 +75,7 @@ jobs:
 
       # Lowest declared versions of direct dependencies, ignoring uv.lock.
       - name: Run tests (lowest direct dependencies)
-        run: uv run --python 3.10 --isolated --resolution lowest-direct --group test python -m pytest -q
+        run: uv run --python 3.10 --isolated --resolution lowest-direct --all-extras --group test python -m pytest -q
 
   test-ceil:
     runs-on: ubuntu-latest
@@ -93,4 +93,19 @@ jobs:
         run: uv lock --upgrade
 
       - name: Run tests (newest dependencies)
-        run: uv run --python 3.14 python -m pytest -q
+        run: uv run --all-extras --python 3.14 python -m pytest -q
+
+  test-minimal:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+
+      # The base install (async only, no extras): tests needing `requests` must skip.
+      - name: Run tests (no extras)
+        run: uv run --locked --isolated --no-dev --group test python -m pytest -q
