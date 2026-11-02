@@ -48,16 +48,20 @@ def test_valid_otp_code_is_stripped_of_spaces(raw: str, expected: str) -> None:
     assert method.code == expected
 
 
-@pytest.mark.parametrize("value", ["123", "abcde", "", "1234567890"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        "123",
+        "abcde",
+        "",
+        "1234567890",
+        # pytrove 2.0 made is_tg_otp_code strict; 1.x let these through to the API
+        "١٢٣٤٥",
+        "-1234",
+        "1_234",
+    ],
+)
 def test_invalid_otp_code_is_rejected(value: str) -> None:
-    with pytest.raises(ValidationError):
-        SetCodeAccount(phone_number="+14155552671", code=value)
-
-
-@pytest.mark.parametrize("value", ["١٢٣٤٥", "-1234", "1_234"])
-def test_otp_code_must_be_five_ascii_digits(value: str) -> None:
-    """pytrove 2.0 made is_tg_otp_code strict; 1.x let these through to the API."""
-
     with pytest.raises(ValidationError):
         SetCodeAccount(phone_number="+14155552671", code=value)
 

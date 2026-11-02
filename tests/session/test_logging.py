@@ -10,14 +10,14 @@ import pytest
 from WolfTg import AsyncClient, Client
 from WolfTg.methods import SetPasswordAccount
 
-from .conftest import OK_BODY, FakeAsyncSession, FakeSession, rate_limited_body
+from support import OK_BODY, FakeAsyncSession, FakeSession, rate_limited_body
 
 if TYPE_CHECKING:
     from pytrove.typings import Number
 
     from WolfTg.models import RequestData
 
-    from .conftest import AsyncFactory, SyncFactory
+    from support import AsyncFactory, SyncFactory
 
 API_KEY = "K-must-not-be-logged"
 PASSWORD = "pw-must-not-be-logged"

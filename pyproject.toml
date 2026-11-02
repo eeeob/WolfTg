@@ -99,6 +99,10 @@ packages = ["WolfTg"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+# tests/ has no __init__.py: test basenames repeat across folders (importlib mode allows that),
+# and the shared helpers are imported absolutely as `support` from tests/support.py.
+addopts = "--import-mode=importlib"
+pythonpath = ["tests"]
 
 
 [tool.ruff]
@@ -146,4 +150,6 @@ convention = "google"
 
 [tool.ty.environment]
 python-version = "3.10"
+# Lets ty resolve `from support import ...` in tests (pytest puts tests/ on sys.path).
+extra-paths = ["tests"]
 python-platform = "linux"

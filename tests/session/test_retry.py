@@ -10,10 +10,10 @@ from WolfTg import Client, AsyncClient
 from WolfTg.methods import GetBalance
 from WolfTg.errors import TooManyRequests
 
-from .conftest import OK_BODY, FakeAsyncSession, FakeSession, rate_limited_body
+from support import OK_BODY, FakeAsyncSession, FakeSession, rate_limited_body
 
 if TYPE_CHECKING:
-    from .conftest import AsyncFactory, SyncFactory
+    from support import AsyncFactory, SyncFactory
 
 
 # --- retries guard -------------------------------------------------------

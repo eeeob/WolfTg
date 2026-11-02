@@ -16,12 +16,12 @@ from WolfTg.errors import (
     UnknownError,
 )
 
+from support import OK_BODY
+
 if TYPE_CHECKING:
     from WolfTg.types import GetBalanceResult
 
-    from .conftest import SyncFactory
-
-RESULT = '{"ok": true, "result": {"balances": {"buy": 1.0}, "total": 1.0}}'
+    from support import SyncFactory
 
 
 def _call(sync_factory: SyncFactory, status: int, body: str) -> GetBalanceResult:
@@ -33,13 +33,13 @@ def _call(sync_factory: SyncFactory, status: int, body: str) -> GetBalanceResult
 def test_success_statuses_return_the_result(sync_factory: SyncFactory, status: int) -> None:
     """200..226 (OK..IM_USED) is the success window."""
 
-    assert _call(sync_factory, status, RESULT).total == 1.0
+    assert _call(sync_factory, status, OK_BODY).total == 1.0
 
 
 @pytest.mark.parametrize("status", [300, 302, 400, 500])
 def test_non_success_statuses_raise(sync_factory: SyncFactory, status: int) -> None:
     with pytest.raises(ApiError):
-        _call(sync_factory, status, RESULT)
+        _call(sync_factory, status, OK_BODY)
 
 
 def test_ok_true_without_result_returns_none(sync_factory: SyncFactory) -> None:
@@ -53,7 +53,7 @@ def test_success_status_with_ok_false_still_raises(sync_factory: SyncFactory) ->
 
 def test_error_status_with_ok_true_still_raises(sync_factory: SyncFactory) -> None:
     with pytest.raises(InternalServerError):
-        _call(sync_factory, 500, RESULT)
+        _call(sync_factory, 500, OK_BODY)
 
 
 def test_malformed_json_raises_invalid_response(sync_factory: SyncFactory) -> None:
@@ -75,7 +75,7 @@ def test_failed_response_missing_error_id_is_a_validation_error(sync_factory: Sy
 
 def test_error_message_names_the_failing_method(sync_factory: SyncFactory) -> None:
     with pytest.raises(ApiError) as exc_info:
-        _call(sync_factory, 500, RESULT)
+        _call(sync_factory, 500, OK_BODY)
 
     assert "GetBalance" in str(exc_info.value)
 

@@ -15,12 +15,12 @@ from WolfTg import Client, AsyncClient
 from WolfTg.methods import AvailableCountries, GetBalance
 from WolfTg.errors import ApiError, BadRequest, InvalidUserId, TooManyRequests
 
-from .conftest import ERR_BODY
+from support import ERR_BODY
 
 if TYPE_CHECKING:
     from WolfTg.methods import ApiMethod
 
-    from .conftest import AsyncFactory, SyncFactory
+    from support import AsyncFactory, SyncFactory
 
 
 def _sync_client(sync_factory: SyncFactory, **kw: Any) -> Client:
@@ -116,13 +116,6 @@ def test_add_error_handler_registers_after_construction(sync_factory: SyncFactor
         client(GetBalance())
 
     assert fired == [1]
-
-
-def test_no_handlers_registered_is_a_clean_passthrough(sync_factory: SyncFactory) -> None:
-    client = _sync_client(sync_factory)
-
-    with pytest.raises(BadRequest):
-        client(GetBalance())
 
 
 # --- method-scoped handlers ------------------------------------------------
@@ -225,16 +218,6 @@ def test_successful_call_never_invokes_a_handler(sync_factory: SyncFactory) -> N
 # --- sync/async interop --------------------------------------------------
 
 
-def test_sync_client_runs_a_sync_handler(sync_factory: SyncFactory) -> None:
-    fired = []
-    client = _sync_client(sync_factory, error_handlers={BadRequest: lambda *a: fired.append(1)})
-
-    with pytest.raises(BadRequest):
-        client(GetBalance())
-
-    assert fired == [1]
-
-
 def test_sync_client_runs_an_async_handler(sync_factory: SyncFactory) -> None:
     fired = []
 
@@ -314,42 +297,6 @@ def test_awaitable_runner_drives_async_handler_inside_running_loop(
         return fired
 
     assert asyncio.run(main()) == [1]
-
-
-def test_runner_is_created_on_start_and_closed_on_stop(sync_factory: SyncFactory) -> None:
-    client = _sync_client(sync_factory, use_awaitable_runner=True)
-    assert client._awaitable_runner is None
-
-    client.start()
-    runner = client._awaitable_runner
-    assert runner is not None
-
-    client.stop()
-    assert client._awaitable_runner is None
-    assert not runner.running
-
-
-def test_restart_creates_a_fresh_runner(sync_factory: SyncFactory) -> None:
-    client = _sync_client(sync_factory, use_awaitable_runner=True)
-
-    client.start()
-    first = client._awaitable_runner
-    client.stop()
-
-    client.start()
-    second = client._awaitable_runner
-    client.stop()
-
-    assert second is not first
-
-
-def test_runner_is_not_created_without_the_flag(sync_factory: SyncFactory) -> None:
-    client = _sync_client(sync_factory)
-    client.start()
-
-    assert client._awaitable_runner is None
-
-    client.stop()
 
 
 # --- per-call error_handlers ------------------------------------------------

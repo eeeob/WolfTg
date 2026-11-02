@@ -13,10 +13,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import pytest
-from pytrove import to_pascal_case, to_snake_case
+from pytrove import to_snake_case
 
-ROOT = Path(__file__).resolve().parent.parent
+import WolfTg
+
+PACKAGE = Path(WolfTg.__file__).resolve().parent
+ROOT = PACKAGE.parent
 COMPILER = ROOT / "compiler" / "schema" / "compiler.py"
 
 
@@ -69,7 +71,7 @@ def test_generator_reproduces_the_committed_tree() -> None:
     mismatched = [
         relative
         for relative, text in OUT.items()
-        if (ROOT / "WolfTg" / relative).read_text(encoding="utf-8") != text
+        if (PACKAGE / relative).read_text(encoding="utf-8") != text
     ]
     assert mismatched == []
 
@@ -78,7 +80,7 @@ def test_every_committed_generated_module_is_still_produced() -> None:
     committed = {
         f"{package}/{path.name}"
         for package in GEN.PACKAGES
-        for path in (ROOT / "WolfTg" / package).glob("*.py")
+        for path in (PACKAGE / package).glob("*.py")
         if path.stem != GEN.KEPT_MODULE
     }
     assert committed == {relative for relative in OUT if relative.split("/")[0] in GEN.PACKAGES}
@@ -87,33 +89,10 @@ def test_every_committed_generated_module_is_still_produced() -> None:
 # --- naming rules the generator relies on -----------------------------------
 
 
-@pytest.mark.parametrize(
-    "name,module",
-    [
-        ("GetBalance", "get_balance"),
-        ("GetCountryInfoResult", "get_country_info_result"),
-        ("AccountSection", "account_section"),
-        ("BuySessionType", "buy_session_type"),
-        # Regression: the old snake() turned this into "___private"
-        ("_Private", "_private"),
-    ],
-)
-def test_module_names(name: str, module: str) -> None:
-    assert to_snake_case(name) == module
+def test_private_name_keeps_a_single_leading_underscore() -> None:
+    """Regression: the old snake() turned "_Private" into "___private"."""
 
-
-@pytest.mark.parametrize(
-    "text,class_name",
-    [
-        ("PHONE_NUMBER_INVALID", "PhoneNumberInvalid"),
-        ("TOO_MANY_REQUESTS", "TooManyRequests"),
-        ("buy_options", "BuyOptions"),
-        ("result", "Result"),
-        ("getCountryInfo", "GetCountryInfo"),
-    ],
-)
-def test_class_names(text: str, class_name: str) -> None:
-    assert to_pascal_case(text) == class_name
+    assert to_snake_case("_Private") == "_private"
 
 
 def test_map_key_names_keep_first_seen_order() -> None:

@@ -39,21 +39,31 @@ AGGREGATORS = [
 HATCH_VERSION_PATTERN = r"""^(__version__|VERSION) *= *(['"])v?(?P<version>.+?)\2"""
 
 
-@pytest.mark.parametrize("name", MODULES)
-def test_every_name_in_all_resolves(name: str) -> None:
-    module = importlib.import_module(name)
-    assert [n for n in module.__all__ if not hasattr(module, n)] == []
+def test_every_name_in_all_resolves() -> None:
+    failures = []
+    for name in MODULES:
+        module = importlib.import_module(name)
+        missing = [n for n in module.__all__ if not hasattr(module, n)]
+        if missing:
+            failures.append(f"{name}: unresolved {missing}")
+    assert failures == [], "\n".join(failures)
 
 
 def test_aggregators_are_discovered_modules() -> None:
     assert [name for name in AGGREGATORS if name not in MODULES] == []
 
 
-@pytest.mark.parametrize("name", MODULES)
-def test_all_is_unique_and_public(name: str) -> None:
-    exported = importlib.import_module(name).__all__
-    assert len(exported) == len(set(exported))
-    assert [n for n in exported if n.startswith("_")] == []
+def test_all_is_unique_and_public() -> None:
+    failures = []
+    for name in MODULES:
+        exported = importlib.import_module(name).__all__
+        duplicated = sorted({n for n in exported if exported.count(n) > 1})
+        if duplicated:
+            failures.append(f"{name}: duplicated {duplicated}")
+        private = [n for n in exported if n.startswith("_")]
+        if private:
+            failures.append(f"{name}: private {private}")
+    assert failures == [], "\n".join(failures)
 
 
 @pytest.mark.parametrize("name", AGGREGATORS)
@@ -69,7 +79,7 @@ def test_aggregator_all_is_union_of_submodules(name: str) -> None:
 
 
 def test_version_is_readable_by_hatch_default_pattern() -> None:
-    init = pathlib.Path(__file__).resolve().parent.parent / "WolfTg" / "__init__.py"
+    init = pathlib.Path(WolfTg.__file__).resolve()
     match = re.search(HATCH_VERSION_PATTERN, init.read_text(encoding="utf-8"), re.MULTILINE)
     assert match is not None
     assert match.group("version") == WolfTg.__version__

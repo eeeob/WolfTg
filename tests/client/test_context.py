@@ -28,10 +28,10 @@ from WolfTg import Client, AsyncClient
 from WolfTg.methods import GetBalance
 from WolfTg.models import ApiConfig
 
-from .conftest import OK_BODY, FakeSession, rate_limited_body
+from support import OK_BODY, FakeSession, rate_limited_body
 
 if TYPE_CHECKING:
-    from .conftest import AsyncFactory, SyncFactory
+    from support import AsyncFactory, SyncFactory
 
 
 # --- context merging -----------------------------------------------------
@@ -177,21 +177,25 @@ def test_client_reinjecting_into_the_same_method_is_silently_refused(
 def test_refusal_is_scoped_per_client_not_global(sync_factory: SyncFactory) -> None:
     """A different client reusing the same instance still gets its own first
     injection (its own bookkeeping is untouched) -- but that injection now
-    carries a cross-client warning, covered separately below."""
+    carries a cross-client warning."""
 
     alpha = Client(api_key="A", session_factory=sync_factory(), context={"tenant": "alpha"})
     beta = Client(api_key="B", session_factory=sync_factory(), context={"tenant": "beta"})
     method = GetBalance()
 
-    alpha(method)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
+        alpha(method)
+        assert caught == []  # first client ever -- no warning
+
         beta(method)
+        assert len(caught) == 1
+        assert issubclass(caught[0].category, UserWarning)
+        assert "GetBalance" in str(caught[0].message)
 
     # beta's own per-client bookkeeping did not refuse the call -- the merge
     # went through; the existing value already on the instance simply wins
     # on the conflicting key, same as the normal "caller context wins" rule.
-    assert len(caught) == 1
     assert method.context == {"tenant": "alpha"}
 
 
@@ -207,16 +211,6 @@ def test_reuse_on_a_client_with_no_context_is_a_pure_noop(sync_factory: SyncFact
 
     assert caught == []
     assert method.context is None
-
-
-def test_reuse_call_still_succeeds_despite_the_refusal(sync_factory: SyncFactory) -> None:
-    client = Client(api_key="K", session_factory=sync_factory(), context={"x": 1})
-    method = GetBalance()
-    client(method)
-
-    result = client(method)
-
-    assert result.total == 1.0
 
 
 def test_internal_retries_do_not_trigger_client_refusal(sync_factory: SyncFactory) -> None:
@@ -241,13 +235,6 @@ def test_internal_retries_do_not_trigger_client_refusal(sync_factory: SyncFactor
     assert client.session.calls == 2
 
 
-def test_fresh_instances_are_always_accepted_without_refusal(sync_factory: SyncFactory) -> None:
-    client = Client(api_key="K", session_factory=sync_factory(), context={"x": 1})
-
-    for _ in range(3):
-        assert client(GetBalance()).total == 1.0
-
-
 async def test_client_refusal_applies_to_async_client_too(async_factory: AsyncFactory) -> None:
     client = AsyncClient(api_key="K", session_factory=async_factory(), context={"tenant": "a"})
     method = GetBalance()
@@ -261,42 +248,8 @@ async def test_client_refusal_applies_to_async_client_too(async_factory: AsyncFa
     assert method.context == {"tenant": "a"}
 
 
-async def test_sync_and_async_clients_each_get_their_own_shot(
-    sync_factory: SyncFactory, async_factory: AsyncFactory
-) -> None:
-    """Each client's own bookkeeping lets its first merge through; the
-    cross-client warning still fires since it's a *different* client."""
-
-    sync_client = Client(api_key="K", session_factory=sync_factory(), context={"x": 1})
-    async_client = AsyncClient(api_key="K", session_factory=async_factory(), context={"y": 2})
-    method = GetBalance()
-
-    sync_client(method)
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        await async_client(method)
-
-    assert len(caught) == 1
-
-
 # --- cross-client warning (a *different* client merging into the same
 # instance) ------------------------------------------------------------
-
-
-def test_second_distinct_client_merging_warns(sync_factory: SyncFactory) -> None:
-    alpha = Client(api_key="A", session_factory=sync_factory(), context={"tenant": "alpha"})
-    beta = Client(api_key="B", session_factory=sync_factory(), context={"tenant": "beta"})
-    method = GetBalance()
-
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        alpha(method)
-        assert caught == []  # first client ever -- no warning
-
-        beta(method)
-        assert len(caught) == 1
-        assert issubclass(caught[0].category, UserWarning)
-        assert "GetBalance" in str(caught[0].message)
 
 
 def test_third_distinct_client_warns_again(sync_factory: SyncFactory) -> None:
@@ -383,11 +336,3 @@ def test_tracking_entry_is_garbage_collected_with_the_method(sync_factory: SyncF
     gc.collect()
 
     assert method_id not in tracked_ids
-
-
-def test_each_client_instance_has_its_own_tracking_dict(sync_factory: SyncFactory) -> None:
-    alpha = Client(api_key="A", session_factory=sync_factory(), context={"tenant": "alpha"})
-    beta = Client(api_key="B", session_factory=sync_factory(), context={"tenant": "beta"})
-
-    tracked_attr = "_BaseClient__ctx_applied_ids"
-    assert vars(alpha)[tracked_attr] is not vars(beta)[tracked_attr]

@@ -19,7 +19,7 @@ from WolfTg.errors import BadRequest
 from WolfTg.methods import GetBalance
 from WolfTg.synchronous.runner import AwaitableRunner
 
-from .conftest import ERR_BODY
+from support import ERR_BODY
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from WolfTg import AsyncClient
     from WolfTg.methods import ApiMethod
 
-    from .conftest import SyncFactory
+    from support import SyncFactory
 
 # Upper bound for anything that must not hang; a failure here means a deadlock.
 GUARD = 5
@@ -252,3 +252,46 @@ def test_client_async_handler_spawned_task_finishes_on_stop(sync_factory: SyncFa
             client(GetBalance())
 
     assert done == ["bg"]
+
+
+# --- the runner's lifecycle on the sync Client --------------------------------
+
+
+def test_runner_is_created_on_start_and_closed_on_stop(sync_factory: SyncFactory) -> None:
+    client = Client(
+        api_key="K", session_factory=sync_factory([(400, ERR_BODY)]), use_awaitable_runner=True
+    )
+    assert client._awaitable_runner is None
+
+    client.start()
+    runner = client._awaitable_runner
+    assert runner is not None
+
+    client.stop()
+    assert client._awaitable_runner is None
+    assert not runner.running
+
+
+def test_restart_creates_a_fresh_runner(sync_factory: SyncFactory) -> None:
+    client = Client(
+        api_key="K", session_factory=sync_factory([(400, ERR_BODY)]), use_awaitable_runner=True
+    )
+
+    client.start()
+    first = client._awaitable_runner
+    client.stop()
+
+    client.start()
+    second = client._awaitable_runner
+    client.stop()
+
+    assert second is not first
+
+
+def test_runner_is_not_created_without_the_flag(sync_factory: SyncFactory) -> None:
+    client = Client(api_key="K", session_factory=sync_factory([(400, ERR_BODY)]))
+    client.start()
+
+    assert client._awaitable_runner is None
+
+    client.stop()

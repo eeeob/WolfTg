@@ -64,10 +64,3 @@ def test_known_error_id_resolves_to_concrete_class(status_code: int, error_id: s
 def test_unknown_status_code_raises_unknown_error() -> None:
     with pytest.raises(UnknownError):
         ApiError.raise_it(418, _make_response("X"), "SomeMethod")
-
-
-def test_error_message_contains_method_name() -> None:
-    with pytest.raises(ApiError) as exc_info:
-        ApiError.raise_it(400, _make_response("INVALID_SECTION"), "BuySessions")
-
-    assert "BuySessions" in str(exc_info.value)

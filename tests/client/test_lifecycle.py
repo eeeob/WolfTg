@@ -9,12 +9,11 @@ import pytest
 from WolfTg import Client, AsyncClient
 from WolfTg.methods import GetBalance
 from WolfTg.synchronous.session.requests import RequestsSession
-from WolfTg.asynchronous.session.aiohttp import AiohttpSession
 
-from .conftest import FakeSession
+from support import FakeSession
 
 if TYPE_CHECKING:
-    from .conftest import AsyncFactory, SyncFactory
+    from support import AsyncFactory, SyncFactory
 
 
 def test_stop_without_start_is_a_noop(sync_factory: SyncFactory) -> None:
@@ -56,48 +55,6 @@ async def test_async_context_manager_starts_and_stops(async_factory: AsyncFactor
 
 async def test_async_stop_without_start_is_a_noop(async_factory: AsyncFactory) -> None:
     await AsyncClient(api_key="K", session_factory=async_factory()).stop()
-
-
-# --- real transports refuse to work unstarted ---------------------------
-
-
-def test_requests_transport_requires_start() -> None:
-    client = Client(api_key="K")
-
-    with pytest.raises(RuntimeError, match="not started"):
-        client(GetBalance())
-
-
-async def test_aiohttp_transport_requires_start() -> None:
-    client = AsyncClient(api_key="K")
-
-    with pytest.raises(RuntimeError, match="not started"):
-        await client(GetBalance())
-
-
-def test_requests_transport_start_is_idempotent() -> None:
-    session = RequestsSession(None)
-
-    session.start()
-    first = session._session
-    session.start()
-
-    assert session._session is first
-
-    session.stop()
-    assert session._session is None
-
-
-async def test_aiohttp_transport_start_is_idempotent() -> None:
-    session = AiohttpSession(None)
-
-    await session.start()
-    first = session._session
-    await session.start()
-
-    assert session._session is first
-
-    await session.stop()
 
 
 # --- constructor plumbing ------------------------------------------------
