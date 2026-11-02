@@ -45,7 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SellAccount.section` is optional.
 - The version is defined in `WolfTg/__init__.py` (`WolfTg.__version__`).
 - Development tooling moved to `uv` (PEP 735 dependency groups, `uv.lock`), with `ruff`
-  and `ty` enforced in CI and pre-commit; CI also tests the lowest and newest dependencies.
+  and `ty` enforced in CI and pre-commit; CI also tests the lowest and newest dependencies
+  and the base install without extras.
 
 ### Removed
 
@@ -59,5 +60,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The async retry loop re-raises `TooManyRequests` when the response has no `retry_after`,
   like the sync loop, instead of failing with `TypeError`.
+
+### Security
+
+- Retry logs and the final `TimeoutError` no longer include the request (the `X-API-Key`
+  header and the JSON body, which can hold a `password` or `code`); they name only the API
+  method.
+- `RequestData`'s `repr` omits its headers and JSON body.
 
 [Unreleased]: https://github.com/eeeob/WolfTg/compare/v0.2.1...HEAD

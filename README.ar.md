@@ -24,16 +24,26 @@ Python SDK الرسمي لـ **WolfTg API**.
 
 ## التثبيت
 
+التثبيت الأساسي هو العميل غير المتزامن (`AsyncClient`، المبني على `aiohttp`):
+
 ```bash
 pip install WolfTg
+```
+
+يستخدم العميل المتزامن `Client` مكتبة `requests` افتراضيًا، وهي تأتي مع الـ extra المسمّى `sync`:
+
+```bash
+pip install "WolfTg[sync]"
 ```
 
 لأحدث التحديثات مباشرة من GitHub (غير مرتبطة بإصدار منشور):
 
 ```bash
 pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall
+pip install "WolfTg[sync] @ git+https://github.com/eeeob/WolfTg.git" --force-reinstall  # with the sync extra
 ```
 ### 🔹 بدون التبعيات
+ثبّت التبعيات بنفسك أولًا: `pydantic` و `aiohttp[speedups]` و `pytrove[country,phone]`، و `typing-extensions` على Python 3.10، و `requests` للعميل المتزامن `Client` فقط.
 ```bash
 pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall --no-deps
 ```
@@ -44,6 +54,8 @@ pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall --no-deps
 ## البدء السريع
 
 ### العميل المتزامن
+
+يحتاج الـ extra المسمّى `sync` (`pip install "WolfTg[sync]"`). بدونه يعمل `import WolfTg` كالمعتاد، لكن إنشاء `Client` بلا `session_factory` مخصص يرفع `ImportError` يذكر اسم الـ extra.
 
 ```python
 from WolfTg import Client

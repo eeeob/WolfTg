@@ -22,16 +22,26 @@ WolfTg provides a simple and modern interface for interacting with the WolfTg AP
 
 ## Installation
 
+The base install is the asynchronous client (`AsyncClient`, built on `aiohttp`):
+
 ```bash
 pip install WolfTg
+```
+
+The synchronous `Client` uses `requests` by default, which comes with the `sync` extra:
+
+```bash
+pip install "WolfTg[sync]"
 ```
 
 For the latest updates directly from GitHub (not tied to a released version):
 
 ```bash
 pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall
+pip install "WolfTg[sync] @ git+https://github.com/eeeob/WolfTg.git" --force-reinstall  # with the sync extra
 ```
 ### 🔹 Without Deps
+Install the dependencies yourself first: `pydantic`, `aiohttp[speedups]`, `pytrove[country,phone]`, `typing-extensions` on Python 3.10, and `requests` only for the synchronous `Client`.
 ```bash
 pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall --no-deps
 ```
@@ -42,6 +52,8 @@ pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall --no-deps
 ## Quick Start
 
 ### Synchronous Client
+
+Requires the `sync` extra (`pip install "WolfTg[sync]"`). Without it, `import WolfTg` still works, but creating a `Client` without a custom `session_factory` raises `ImportError` naming the extra.
 
 ```python
 from WolfTg import Client
