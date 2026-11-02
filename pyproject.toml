@@ -1,4 +1,5 @@
 [build-system]
+# 1.27 is the first release with PEP 639 `license` / `license-files`. Clean (Sonatype).
 requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
@@ -9,14 +10,9 @@ dynamic = ["version"]
 description = "Official Python SDK for the WolfTg API."
 readme = "README.md"
 requires-python = ">=3.10"
-
-authors = [
-    { name = "Abdullah", email = "aldheeb01@gmail.com" }
-]
-
+authors = [{ name = "Abdullah", email = "aldheeb01@gmail.com" }]
 license = "MIT"
 license-files = ["LICENSE"]
-
 keywords = [
     "wolftg",
     "wolf-tg",
@@ -29,10 +25,6 @@ keywords = [
 ]
 
 classifiers = [
-    "Development Status :: 4 - Beta",
-    "Intended Audience :: Developers",
-    "Operating System :: OS Independent",
-
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
@@ -41,102 +33,153 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
-
+    "Operating System :: OS Independent",
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
     "Framework :: AsyncIO",
-
     "Topic :: Internet",
     "Topic :: Software Development :: Libraries",
     "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
 ]
 
+# Each floor is the first release with no known vulnerability (Sonatype, 2026-11) unless the
+# comment says otherwise. The async client is the base install; see `sync` for requests.
 dependencies = [
-    "pydantic>=2.7,<3.0",
-    "aiohttp[speedups]>=3.9,<4.0",
+    # Models and validation; earlier 2.x releases carry Sonatype advisories.
+    "pydantic>=2.14.2,<3.0",
+    # The async transport. Every release before 3.14.4 has known CVEs (up to CVSS 8.7).
+    "aiohttp[speedups]>=3.14.4,<4.0",
+    # Helpers, phone/country validation (the `phone` and `country` extras). 2.0 is the API
+    # this package is written against.
     "pytrove[country,phone]>=2.0.0,<3.0.0",
-    "typing-extensions>=4.0; python_version < '3.11'",
+    # `Self` and `Never` below 3.11; `Never` first appears in 4.1.
+    "typing-extensions>=4.1; python_version < '3.11'",
 ]
 
 [project.urls]
 Homepage = "https://github.com/eeeob/WolfTg"
 Repository = "https://github.com/eeeob/WolfTg"
 Issues = "https://github.com/eeeob/WolfTg/issues"
-API = "https://wolf-tg.com/api/docs"
-Changelog = "https://github.com/eeeob/WolfTg/blob/main/CHANGELOG.md"
 Releases = "https://github.com/eeeob/WolfTg/releases"
+Changelog = "https://github.com/eeeob/WolfTg/blob/main/CHANGELOG.md"
+API = "https://wolf-tg.com/api/docs"
 
 [project.optional-dependencies]
-# The sync `Client` (requests transport); the async `AsyncClient` needs no extra.
+# The default transport of the sync `Client`; `AsyncClient` needs nothing extra.
 sync = [
-    "requests>=2.32,<3.0",
+    # Earlier releases carry CVE-2024-47081 and CVE-2026-25645.
+    "requests>=2.33.0,<3.0",
 ]
 
-
+# Tooling is not part of the library, so it lives in dependency groups (PEP 735), not extras:
+# `uv sync` installs them from `uv.lock`. The commands themselves are in the `Makefile`.
 [dependency-groups]
-test = [
-    "pytest>=8.0,<9.0",
-    "pytest-asyncio>=0.24,<1.0",
-]
-lint = [
-    "ruff==0.17.1",
-    "ty==0.0.88",
-    "pre-commit>=4.5",
-]
+# What `uv sync` installs by default: groups only, so every package says what it is for.
 dev = [
     { include-group = "lint" },
     { include-group = "test" },
 ]
+lint = [
+    # Pinned exactly: a new release can add or change rules and fail CI with no code change.
+    "ruff==0.17.1",
+    # Pinned exactly for the same reason; ty is pre-1.0.
+    "ty==0.0.88",
+    # Runs ruff and ty before each commit (`make hooks`). Clean.
+    "pre-commit>=4.5",
+]
+test = [
+    # 8.x through 9.0.2 carry CVE-2025-71176.
+    "pytest>=9.0.3",
+    # 1.3 is the first release that supports pytest 9. Clean.
+    "pytest-asyncio>=1.3",
+]
 
 
 [tool.hatch.build.targets.sdist]
-only-include = ["WolfTg", "README.md", "LICENSE"]
-
-[tool.hatch.version]
-path = "WolfTg/__init__.py"
-
-
-[tool.hatch.metadata]
-allow-direct-references = true
+# An allowlist, so a new top-level file never leaks into the archive by accident.
+only-include = ["WolfTg", "README.md", "LICENSE", "CHANGELOG.md"]
 
 [tool.hatch.build.targets.wheel]
 ignore-vcs = true
 packages = ["WolfTg"]
 
+[tool.hatch.version]
+path = "WolfTg/__init__.py"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-# tests/ has no __init__.py: test basenames repeat across folders (importlib mode allows that),
-# and the shared helpers are imported absolutely as `support` from tests/support.py.
+# Each async test gets its own event loop, set explicitly so pytest-asyncio stops warning.
+asyncio_default_fixture_loop_scope = "function"
+# tests/ mirrors the library per folder, so basenames repeat (importlib mode allows that) and
+# there is no __init__.py; the shared fakes are imported absolutely from tests/support.py.
 addopts = "--import-mode=importlib"
 pythonpath = ["tests"]
 
 
+# `make lint` and CI run exactly this configuration.
 [tool.ruff]
 target-version = "py310"
+# Steers the formatter only: E501 is not selected, so no line fails for its length.
 line-length = 100
-# Generated by compiler/: every module in these folders except the hand-written base.py
-# ({[!b]*,b[!a]*,...} matches any file name other than base.py).
+# Generated by compiler/ and rewritten on every regen: every module in these folders except
+# the hand-written base.py ({[!b]*,b[!a]*,...} matches any file name other than base.py).
 extend-exclude = [
     "WolfTg/{methods,types,enums}/{[!b]*,b[!a]*,ba[!s]*,bas[!e]*,base?*}.py",
     "WolfTg/errors/exceptions/",
 ]
 
 [tool.ruff.format]
+# Already the default; pinned so a ruff release cannot rewrite the tree by changing it.
 quote-style = "double"
 
 [tool.ruff.lint]
 select = [
-    "F", "UP", "I002", "ANN", "EM", "S101", "PGH", "D", "B", "C4", "E9", "EXE", "ICN", "INP",
-    "INT", "ISC", "LOG", "PIE", "PLC", "PLE", "PLW", "PYI", "RSE", "RUF013", "SLOT", "T10", "W",
-    "YTT", "TC",
+    "F",       # unused and undefined names, no wildcard imports
+    "UP",      # modern syntax at py310: built-in generics, `X | None`, no quoted annotations
+    "I002",    # the `__future__` import in every module
+    "ANN",     # complete type hints
+    "EM",      # exception messages assigned to a variable first
+    "S101",    # no `assert` as a runtime guard in the library
+    "PGH",     # no bare `type: ignore` or blanket `noqa`
+    "D",       # Google-style docstrings
+    "B",       # likely bugs: mutable defaults, unchecked `zip`, loop closures
+    "C4",      # no redundant comprehensions or `dict()` / `list()` calls
+    "E9",      # syntax and IO errors
+    "EXE",     # shebangs match the executable bit
+    "ICN",     # conventional import aliases
+    "INP",     # every package has an `__init__.py`
+    "INT",     # `gettext` calls take literal strings
+    "ISC",     # no implicit string concatenation
+    "LOG",     # correct `logging` calls
+    "PIE",     # no unnecessary statements or duplicate members
+    "PLC",     # imports at the top of the module; pylint conventions
+    "PLE",     # pylint errors
+    "PLW",     # pylint warnings
+    "PYI",     # well-formed type definitions and overloads
+    "RSE",     # no redundant parentheses on `raise`
+    "RUF013",  # no implicit `Optional` from a `None` default
+    "SLOT",    # `__slots__` on `str` / `tuple` subclasses
+    "T10",     # no leftover debugger calls
+    "W",       # no trailing whitespace
+    "YTT",     # correct `sys.version_info` comparisons
+    "TC",      # annotation-only imports under `if TYPE_CHECKING:`
 ]
-ignore = ["ANN401"]
+ignore = [
+    "ANN401",  # `Any` is allowed where a value really is untyped (kwargs passthrough, JSON)
+]
 
 [tool.ruff.lint.isort]
 required-imports = ["from __future__ import annotations as _annotations"]
 
 [tool.ruff.lint.flake8-type-checking]
-exempt-modules = ["typing", "typing_extensions"]
-# pydantic models and dataclasses resolve annotations at runtime.
+# pydantic models and dataclasses resolve their annotations at runtime, so the names they
+# use stay real imports instead of moving under `TYPE_CHECKING`.
 runtime-evaluated-base-classes = [
     "pydantic.BaseModel",
     "WolfTg.methods.base.ApiMethod",
@@ -144,21 +187,26 @@ runtime-evaluated-base-classes = [
     "WolfTg.types.base.ApiObject",
 ]
 runtime-evaluated-decorators = ["dataclasses.dataclass"]
+# The `typing` backport, imported in the same `sys.version_info` branches.
+exempt-modules = ["typing", "typing_extensions"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
+# Aggregation files: wildcard imports and `__all__ = (*a.__all__, ...)`, no annotations.
 "**/__init__.py" = ["F401", "F403", "F405", "I002", "PLE0604"]
+# Tests assert by design and need no docstrings; tests/ has no __init__.py (importlib mode).
 "tests/**" = ["S101", "D", "INP001"]
 
 
 [tool.ty.environment]
+# Fixed, so a check gives the same verdict everywhere: the 3.10 floor and Linux, as in CI.
 python-version = "3.10"
-# Lets ty resolve `from support import ...` in tests (pytest puts tests/ on sys.path).
-extra-paths = ["tests"]
 python-platform = "linux"
+# Resolves `from support import ...` in tests (pytest puts tests/ on sys.path).
+extra-paths = ["tests"]
 
 [tool.ty.analysis]
-# `requests` comes with the `sync` extra; checking an env without it must still pass.
+# `requests` comes with the `sync` extra; checking an environment without it must still pass.
 allowed-unresolved-imports = ["requests.**"]

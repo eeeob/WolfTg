@@ -39,6 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `WolfTg.methods.buy` / `.sell` / `.others`, `WolfTg.types.buy` / `.sell` / `.others`,
   `WolfTg.enums.others` and `WolfTg.enums.account_and_session` modules are gone. Import
   from `WolfTg.methods`, `WolfTg.types` and `WolfTg.enums`.
+- Minimum versions raised to the first releases without known vulnerabilities:
+  `pydantic>=2.14.2`, `aiohttp>=3.14.4`, `requests>=2.33.0` (the `sync` extra), and
+  `typing-extensions>=4.1` on Python 3.10, which provides `Never`.
 - `SellAccount.section` is optional.
 - The version is defined in `WolfTg/__init__.py` (`WolfTg.__version__`).
 - Development tooling moved to `uv` (PEP 735 dependency groups, `uv.lock`), with `ruff`
