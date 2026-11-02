@@ -3,7 +3,7 @@
 from __future__ import annotations as _annotations
 
 from typing import Literal, Any, TYPE_CHECKING, cast
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 if TYPE_CHECKING:
     from .methods import ApiMethod
@@ -14,9 +14,10 @@ class RequestData:
     """HTTP request ready to be sent by a session."""
 
     method: Literal["GET", "POST"]
-    headers: dict[str, str]
+    # خارج repr: الـ headers تحمل الـ API key والـ body قد يحمل password أو code
+    headers: dict[str, str] = field(repr=False)
     url: str
-    json_data: dict[str, Any] | None = None
+    json_data: dict[str, Any] | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)

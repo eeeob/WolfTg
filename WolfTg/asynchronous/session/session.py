@@ -55,15 +55,17 @@ class AsyncIoSession(BaseSession["AsyncClient"]):
         retries, sleep_threshold, req_data = self._resolve_call_params(
             api_method, retries, sleep_threshold
         )
+        # اسم الـ method فقط: req_data يحمل الـ API key وقد يحمل password
+        name = type(api_method).__name__
 
         for i in range(1, retries + 1):
-            log.debug("Attempt %d/%d | %s", i, retries, req_data)
+            log.debug("Attempt %d/%d | method=%s", i, retries, name)
 
             try:
                 status_code, content = await self.make_request(req_data, timeout=timeout)
             except TimeoutError:
                 log.warning(
-                    "Attempt %d/%d timed out | request=%s timeout=%s", i, retries, req_data, timeout
+                    "Attempt %d/%d timed out | method=%s timeout=%s", i, retries, name, timeout
                 )
                 continue
 
@@ -77,15 +79,15 @@ class AsyncIoSession(BaseSession["AsyncClient"]):
                     raise
 
                 log.warning(
-                    "Rate limited, sleeping | request=%s retry_after=%s attempt=%d/%d",
-                    req_data,
+                    "Rate limited, sleeping | method=%s retry_after=%s attempt=%d/%d",
+                    name,
                     retry_after,
                     i,
                     retries,
                 )
                 await asyncio.sleep(retry_after)
 
-        msg = f"Failed after {retries} retries for {req_data}"
+        msg = f"Failed after {retries} retries for {name}"
         raise TimeoutError(msg)
 
     async def start(self) -> None:
