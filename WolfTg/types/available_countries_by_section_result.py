@@ -3,7 +3,7 @@
 
 from pytrove.typings import Number
 
-from ..utils.typings import ValidRegionCode
+from ..typings import ValidRegionCode
 from .base import ApiObject
 
 class _AvailableCountriesBySectionResultItem(ApiObject):

@@ -22,9 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Breaking:** depends on `pytrove>=2.0` instead of `aldheeb-pytools`.
-- **Breaking:** `WolfTg.utils` no longer re-exports `pytrove` (or anything else);
-  import helpers such as `safe_call` or `Number` from `pytrove` / `pytrove.typings`.
-  `WolfTg.utils.typings` keeps only the `Valid*` types.
+- **Breaking:** WolfTg no longer re-exports `pytrove` (or anything else); import helpers
+  such as `safe_call` or `Number` from `pytrove` / `pytrove.typings`.
+- **Breaking:** `WolfTg.typings` now holds the validated field types `ValidPhoneNumber`,
+  `ValidRegionCode` and `ValidTgOtpCode` instead of `Number`, `PhoneNumber`, `RegionCode`
+  and `OtpCode`; use `pytrove.typings.Number` for `Number`.
 - **Breaking:** `UserBalanceType` is renamed to `BalanceType`.
 - **Breaking:** `GetCountryInfoResult.qtys` is removed; the stock of each section is in
   `buy_options[section].qty`.
@@ -40,11 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- **Breaking:** `WolfTg.utils.validators` and the `WolfTg.utils.enums`, `.errors` and
-  `.models` re-export modules.
-- **Breaking:** the `WolfTg.typings` module. Use `pytrove.typings.Number` instead of
-  `Number`, and `WolfTg.utils.typings.ValidPhoneNumber`, `ValidRegionCode` and
-  `ValidTgOtpCode` instead of `PhoneNumber`, `RegionCode` and `OtpCode`.
+- **Breaking:** the `WolfTg.utils` package (`validators` and the `enums`, `errors` and
+  `models` re-export modules).
 - **Breaking:** exceptions no longer returned by the API: `InvalidRequester`,
   `InvalidSection`, `MaxGetCodeAttemptsExceeded`, `UserApiKeyInvalid`.
 - `WolfTg/__meta__.py`.

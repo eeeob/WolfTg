@@ -4,7 +4,7 @@ __version__ = "0.2.1"
 
 from .synchronous import *
 from .asynchronous import *
-from . import enums, errors, methods, types, utils, models
+from . import enums, errors, methods, types, typings, models
 
 __all__ = (
     *synchronous.__all__,
@@ -13,6 +13,6 @@ __all__ = (
     "errors",
     "methods",
     "types",
-    "utils",
+    "typings",
     "models",
 )

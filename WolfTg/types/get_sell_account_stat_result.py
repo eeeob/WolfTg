@@ -4,7 +4,7 @@
 from typing import Literal
 from pytrove.typings import Number
 
-from ..utils.typings import ValidPhoneNumber
+from ..typings import ValidPhoneNumber
 from .base import ApiObject
 
 class GetSellAccountStatResult(ApiObject):

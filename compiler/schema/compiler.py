@@ -86,8 +86,8 @@ METHOD_BASE = "ApiMethod"
 ENUM_BASE = "StrEnum"
 
 BASE_MODULE = f".{KEPT_MODULE}"
-TYPINGS_MODULE = "..utils.typings"
-# الأنواع الخارجية تُستورد من مكتبتها الأصلية مباشرة، لا عبر WolfTg.utils.
+TYPINGS_MODULE = "..typings"
+# الأنواع الخارجية تُستورد من مكتبتها الأصلية مباشرة، لا عبر WolfTg.typings.
 PYTROVE_TYPINGS_MODULE = "pytrove.typings"
 ENUM_STDLIB_MODULE = "enum"
 ENUM_AUTO = "auto"
@@ -117,7 +117,7 @@ MAP_ITEM_SUFFIX = "item"
 # model names, so it reads as a word: `GetCountryInfo.result.buy_options.value`.
 VALUE_SEGMENT = "value"
 
-# (field name, JSON type) -> validated scalar from `WolfTg.utils.typings`.
+# (field name, JSON type) -> validated scalar from `WolfTg.typings`.
 # Keyed on the type too, because the same name means different things at
 # different types: `code` is an OTP string on the way in but a plain int on
 # the way out, and `country_code` is an ISO region in but a dialing prefix out.

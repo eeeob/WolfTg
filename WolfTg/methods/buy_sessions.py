@@ -3,7 +3,7 @@
 
 from pydantic import Field
 
-from ..utils.typings import ValidRegionCode
+from ..typings import ValidRegionCode
 from ..enums import AccountSection, BuySessionType
 from ..types import BuySessionsResult
 from .base import ApiMethod

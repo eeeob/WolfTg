@@ -3,7 +3,7 @@
 
 from pytrove.typings import Number
 
-from ..utils.typings import ValidPhoneNumber
+from ..typings import ValidPhoneNumber
 from ..enums import SendCodeType
 from .base import ApiObject
 
