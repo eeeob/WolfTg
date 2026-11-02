@@ -4,12 +4,12 @@ English | [العربية](https://github.com/eeeob/WolfTg/blob/main/README.ar.m
 
 Official Python SDK for the **WolfTg API**.
 
-WolfTg provides a simple and modern interface for interacting with the WolfTg API from Python applications. The library includes both synchronous and asynchronous clients with fully typed request models powered by Pydantic.
+WolfTg provides a simple and modern interface for interacting with the WolfTg API from Python applications. The library provides an asynchronous client (`asyncio`, built on `aiohttp`) with fully typed request models powered by Pydantic.
 
 ## Features
 
 * Official WolfTg API client
-* Synchronous and asynchronous interfaces
+* Asynchronous interface (`asyncio`, built on `aiohttp`)
 * Type-safe request models
 * Built-in request validation using Pydantic
 * Configurable HTTP sessions
@@ -22,26 +22,17 @@ WolfTg provides a simple and modern interface for interacting with the WolfTg AP
 
 ## Installation
 
-The base install is the asynchronous client (`AsyncClient`, built on `aiohttp`):
-
 ```bash
 pip install WolfTg
-```
-
-The synchronous `Client` uses `requests` by default, which comes with the `sync` extra:
-
-```bash
-pip install "WolfTg[sync]"
 ```
 
 For the latest updates directly from GitHub (not tied to a released version):
 
 ```bash
 pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall
-pip install "WolfTg[sync] @ git+https://github.com/eeeob/WolfTg.git" --force-reinstall  # with the sync extra
 ```
 ### 🔹 Without Deps
-Install the dependencies yourself first: `pydantic`, `aiohttp[speedups]`, `pytrove[country,phone]`, `typing-extensions` on Python 3.10, and `requests` only for the synchronous `Client`.
+Install the dependencies yourself first: `pydantic`, `aiohttp[speedups]`, `pytrove[country,phone]`, and `typing-extensions` on Python 3.10.
 ```bash
 pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall --no-deps
 ```
@@ -51,41 +42,39 @@ pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall --no-deps
 
 ## Quick Start
 
-### Synchronous Client
-
-Requires the `sync` extra (`pip install "WolfTg[sync]"`). Without it, `import WolfTg` still works, but creating a `Client` without a custom `session_factory` raises `ImportError` naming the extra.
-
-```python
-from WolfTg import Client
-from WolfTg.methods import GetBalance
-
-with Client(api_key="YOUR_API_KEY") as client:
-    result = client(GetBalance())
-    print(result)
-```
-
-### Asynchronous Client
-
 ```python
 import asyncio
 
-from WolfTg import AsyncClient
+from WolfTg import Client
 from WolfTg.methods import GetBalance
 
 
 async def main():
-    client = AsyncClient(api_key="YOUR_API_KEY")
-
-    await client.start()
-
-    try:
+    async with Client(api_key="YOUR_API_KEY") as client:
         result = await client(GetBalance())
         print(result)
-    finally:
-        await client.stop()
 
 
 asyncio.run(main())
+```
+
+### From synchronous code
+
+The client is async-only. From synchronous code, run the calls inside `asyncio.run`:
+
+```python
+import asyncio
+
+from WolfTg import Client
+from WolfTg.methods import GetBalance
+
+
+async def get_balance():
+    async with Client(api_key="YOUR_API_KEY") as client:
+        return await client(GetBalance())
+
+
+result = asyncio.run(get_balance())
 ```
 
 ## Configuration

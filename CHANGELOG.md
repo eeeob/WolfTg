@@ -22,10 +22,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Breaking:** depends on `pytrove>=2.0` instead of `aldheeb-pytools`.
-- **Breaking:** `requests` is no longer installed by default: the base install is the async
-  client (`aiohttp`). Install `WolfTg[sync]` for the sync `Client`'s default `requests`
-  transport; without it, `import WolfTg` still works and creating a `Client` without a
-  custom `session_factory` raises `ImportError` naming the extra.
+- **Breaking:** the library is async-only. `AsyncClient` is renamed `Client`, and the
+  synchronous `Client` (built on `requests`) is removed. From synchronous code, wrap the
+  calls in `asyncio.run`:
+
+  ```python
+  # before: with Client(api_key=...) as client: result = client(GetBalance())
+  async def main():
+      async with Client(api_key=...) as client:
+          return await client(GetBalance())
+
+
+  result = asyncio.run(main())
+  ```
+
+- **Breaking:** `WolfTg.synchronous`, `WolfTg.asynchronous`, `WolfTg.base_client` and
+  `WolfTg.base_session` are replaced by `WolfTg.client` (`Client` and the error-handler types)
+  and `WolfTg.session` (`Session`, the base with the retry loop, and `AiohttpSession`). Error
+  handlers may still be plain functions or coroutines; plain ones run in a worker thread.
+- **Breaking:** `requests` is no longer a dependency.
 - **Breaking:** WolfTg no longer re-exports `pytrove` (or anything else); import helpers
   such as `safe_call` or `Number` from `pytrove` / `pytrove.typings`.
 - **Breaking:** `WolfTg.typings` now holds the validated field types `ValidPhoneNumber`,
@@ -40,16 +55,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `WolfTg.enums.others` and `WolfTg.enums.account_and_session` modules are gone. Import
   from `WolfTg.methods`, `WolfTg.types` and `WolfTg.enums`.
 - Minimum versions raised to the first releases without known vulnerabilities:
-  `pydantic>=2.14.2`, `aiohttp>=3.14.4`, `requests>=2.33.0` (the `sync` extra), and
-  `typing-extensions>=4.1` on Python 3.10, which provides `Never`.
+  `pydantic>=2.14.2`, `aiohttp>=3.14.4`, and `typing-extensions>=4.1` on Python 3.10, which
+  provides `Never`.
 - `SellAccount.section` is optional.
 - The version is defined in `WolfTg/__init__.py` (`WolfTg.__version__`).
 - Development tooling moved to `uv` (PEP 735 dependency groups, `uv.lock`), with `ruff`
-  and `ty` enforced in CI and pre-commit; CI also tests the lowest and newest dependencies
-  and the base install without extras.
+  and `ty` enforced in CI and pre-commit; CI also tests the lowest and newest dependencies.
 
 ### Removed
 
+- **Breaking:** `AwaitableRunner` and `use_awaitable_runner`.
 - **Breaking:** the `WolfTg.utils` package (`validators` and the `enums`, `errors` and
   `models` re-export modules).
 - **Breaking:** exceptions no longer returned by the API: `InvalidRequester`,
@@ -58,8 +73,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- The async retry loop re-raises `TooManyRequests` when the response has no `retry_after`,
-  like the sync loop, instead of failing with `TypeError`.
+- The retry loop re-raises `TooManyRequests` when the response has no `retry_after`, instead
+  of failing with `TypeError`.
 
 ### Security
 
