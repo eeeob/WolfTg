@@ -4,6 +4,7 @@ from __future__ import annotations as _annotations
 from pathlib import Path
 
 import json
+import keyword
 import shutil
 
 
@@ -31,7 +32,7 @@ class {name}(ApiError):
 CLASS_TEMPLATE = '''
 class {name}({base_name}):
     """{doc}"""
-    ID = "{id}"
+    ID = {id}
     """``str``: Error ID"""
     MESSAGE = __doc__
 '''.strip()
@@ -39,7 +40,7 @@ class {name}({base_name}):
 CLASS_CTX_TEMPLATE = '''
 class {name}({base_name}):
     """{doc}"""
-    ID = "{id}"
+    ID = {id}
     """``str``: Error ID"""
     MESSAGE = __doc__
     STORE_VALUE = False
@@ -48,7 +49,19 @@ class {name}({base_name}):
 
 def screaming_to_pascal(name: str) -> str:
     """Turn a SCREAMING_SNAKE error id into a PascalCase class name."""
-    return "".join(word.capitalize() for word in name.split("_"))
+    pascal = "".join(word.capitalize() for word in name.split("_"))
+
+    # الاسم يُكتب كـ class في كود Python، فنرفض ما لا يصلح اسماً
+    if not pascal.isidentifier() or keyword.iskeyword(pascal):
+        msg = f"Not a valid class name from the API: {name!r}"
+        raise ValueError(msg)
+
+    return pascal
+
+
+def escape_doc(text: str) -> str:
+    """Escape `text` for a triple-quoted docstring; the runtime `__doc__` is unchanged."""
+    return text.replace("\\", "\\\\").replace('"', '\\"')
 
 
 def start() -> None:
@@ -67,6 +80,10 @@ def start() -> None:
     all_text += "exceptions = {\n"
 
     for code, exceptions in errors.items():
+        if not code.isdigit():
+            msg = f"Not a status code from the API: {code!r}"
+            raise ValueError(msg)
+
         module_name = f"{exceptions['_'].lower()}_{code}"
         base_name = screaming_to_pascal(exceptions["_"])
 
@@ -88,13 +105,18 @@ def start() -> None:
 
             cls_name = screaming_to_pascal(error_id)
 
-            all_text += f'        "{error_id}": "{cls_name}", \n'
+            all_text += f'        {json.dumps(error_id)}: "{cls_name}", \n'
 
             template = CLASS_CTX_TEMPLATE if "{context" in error_doc else CLASS_TEMPLATE
 
             module_text += (
                 template.format_map(
-                    {"name": cls_name, "base_name": base_name, "doc": error_doc, "id": error_id}
+                    {
+                        "name": cls_name,
+                        "base_name": base_name,
+                        "doc": escape_doc(error_doc),
+                        "id": json.dumps(error_id),
+                    }
                 )
                 + "\n\n"
             )

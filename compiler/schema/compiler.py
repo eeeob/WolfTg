@@ -315,7 +315,8 @@ def optional(expr: str) -> str:
 
 def docstring(text: str, indent: str) -> str:
     """Render `text` as a docstring, escaping anything that would break out."""
-    body = text.replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
+    # كل " وليس """ فقط: اقتباس واحد في آخر السطر يغلق الـ docstring مبكراً
+    body = text.replace("\\", "\\\\").replace('"', '\\"')
     lines = body.split("\n")
 
     if len(lines) == 1:
