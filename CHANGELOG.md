@@ -41,6 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `WolfTg.session` (`Session`, the base with the retry loop, and `AiohttpSession`). Error
   handlers may still be plain functions or coroutines; plain ones run in a worker thread.
 - **Breaking:** `requests` is no longer a dependency.
+- **Breaking:** `Session.check_response` is removed; responses are parsed directly in the
+  event loop instead of a worker thread, since the bodies are small.
 - **Breaking:** a request that times out is no longer sent again, since the server may
   already have run it (a purchase, say); `retries` now applies to short rate limits only.
   When the last attempt is still rate limited, `TooManyRequests` is raised instead of
@@ -79,8 +81,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The retry loop re-raises `TooManyRequests` when the response has no `retry_after`, or a
   non-numeric one, instead of failing with `TypeError`.
-- Requests without a per-call `timeout` use the session's `timeout` (60s by default);
-  before, `AiohttpSession` sent them with no time limit at all.
+- Requests without a per-call `timeout` use the session's current `timeout` (60s by
+  default), including a value set on the session after it was created; before,
+  `AiohttpSession` sent them with no time limit at all.
+- `InvalidResponseError` and `ResponseValidationError` now include the HTTP status (for
+  example `HTTP 502: ...`), so a proxy error page during an outage is told apart from a
+  malformed API response. Their `value` is now that text instead of the parser exception,
+  which stays available as `__cause__`.
 - An API error whose value does not fit its message template (for example `null` instead
   of `{"attempts": ..., "seconds": ...}`) raises that error, instead of `TypeError` or
   `KeyError`.

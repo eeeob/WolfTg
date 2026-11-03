@@ -7,8 +7,6 @@ from typing import TYPE_CHECKING, cast
 from pydantic import ValidationError
 from http import HTTPStatus
 
-from pytrove import to_thread
-
 from ..errors import ApiError, InvalidResponseError, ResponseValidationError, TooManyRequests
 from ..methods import ApiMethod, Response
 
@@ -82,7 +80,7 @@ class Session:
                 raise TimeoutError(msg) from e
 
             try:
-                response = await self.check_response(api_method, status_code, content)
+                response = self._parse_and_validate_response(api_method, status_code, content)
                 return cast("ApiType", response.result)
             except TooManyRequests as e:
                 retry_after = e.value
@@ -103,14 +101,6 @@ class Session:
                     retries,
                 )
                 await asyncio.sleep(retry_after)
-
-    async def check_response(
-        self, method: ApiMethod[ApiType], status_code: int, content: str
-    ) -> Response[ApiType]:
-        """Parse and validate a raw response in a worker thread."""
-        return await to_thread(
-            self._parse_and_validate_response, method, status_code, content, log_exc=False
-        )
 
     def _resolve_call_params(
         self,
@@ -143,13 +133,16 @@ class Session:
         try:
             data = json.loads(content)
         except json.JSONDecodeError as e:
-            raise InvalidResponseError(e, method_name) from e
+            # الـ status يفرّق توقف الخادم (صفحة HTML مع 502/503) عن خلل في الرد
+            msg = f"HTTP {status_code}: {e}"
+            raise InvalidResponseError(msg, method_name) from e
 
         try:
             response_type = Response[method.__returning__]
             response = response_type.model_validate(data)
         except ValidationError as e:
-            raise ResponseValidationError(e, method_name) from e
+            msg = f"HTTP {status_code}: {e}"
+            raise ResponseValidationError(msg, method_name) from e
 
         if HTTPStatus.OK <= status_code <= HTTPStatus.IM_USED and response.ok:
             log.debug("Request succeeded | method=%s status=%d", method_name, status_code)

@@ -38,7 +38,6 @@ class AiohttpSession(Session):
         """Store the `TCPConnector` options; `args`/`kw` go to `Session`."""
         super().__init__(*args, **kw)
 
-        self._timeout = ClientTimeout(total=float(self.timeout))
         self._session: ClientSession | None = None
         self._connector_init: _ConnectorInit = {
             "limit": limit,
@@ -60,10 +59,9 @@ class AiohttpSession(Session):
             msg = "Session is not started. Call start() first."
             raise RuntimeError(msg)
 
-        # timeout=None عند aiohttp يعني "بلا حد"، فنمرّر الافتراضي صراحةً
-        client_timeout = (
-            ClientTimeout(total=float(timeout)) if timeout is not None else self._timeout
-        )
+        # timeout=None عند aiohttp يعني "بلا حد"، فنمرّر self.timeout صراحةً،
+        # ونقرؤه وقت الطلب ليصل أي تغيير عليه بعد الإنشاء
+        client_timeout = ClientTimeout(total=float(self.timeout if timeout is None else timeout))
 
         # On Python < 3.11 asyncio.TimeoutError is its own class rather than an
         # alias of the builtin, so aiohttp's timeouts would slip past the base
@@ -88,7 +86,6 @@ class AiohttpSession(Session):
             self._session = ClientSession(
                 # aiohttp types ttl_dns_cache as `int`, but a float (our `Number`) works the same.
                 connector=TCPConnector(**self._connector_init),  # ty: ignore[invalid-argument-type]
-                timeout=self._timeout,
                 raise_for_status=False,
             )
 

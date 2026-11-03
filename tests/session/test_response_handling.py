@@ -59,8 +59,10 @@ async def test_error_status_with_ok_true_still_raises(session_factory: SessionFa
 
 
 async def test_malformed_json_raises_invalid_response(session_factory: SessionFactory) -> None:
-    with pytest.raises(InvalidResponseError):
-        await _call(session_factory, 200, "<html>gateway error</html>")
+    """Regression: the status was dropped, so a proxy's 502 page looked like a library bug."""
+
+    with pytest.raises(InvalidResponseError, match="HTTP 502"):
+        await _call(session_factory, 502, "<html>gateway error</html>")
 
 
 async def test_result_failing_schema_raises_response_validation_error(
@@ -75,7 +77,7 @@ async def test_failed_response_missing_error_id_is_a_validation_error(
 ) -> None:
     """The envelope requires message + error_id whenever ok is false."""
 
-    with pytest.raises(ResponseValidationError):
+    with pytest.raises(ResponseValidationError, match="HTTP 400"):
         await _call(session_factory, 400, '{"ok": false, "message": "no id"}')
 
 

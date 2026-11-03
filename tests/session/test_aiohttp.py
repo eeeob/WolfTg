@@ -105,12 +105,16 @@ async def test_aiohttp_client_end_to_end_success() -> None:
     assert (await client(GetBalance())).total == 0
 
 
-@pytest.mark.parametrize(("timeout", "expected_total"), [(12, 12.0), (None, 60.0)])
+@pytest.mark.parametrize(
+    ("session_timeout", "timeout", "expected_total"),
+    [(None, 12, 12.0), (None, None, 60.0), (5, None, 5.0)],
+)
 async def test_aiohttp_timeout_reaches_aiohttp_as_client_timeout(
-    timeout: int | None, expected_total: float
+    session_timeout: int | None, timeout: int | None, expected_total: float
 ) -> None:
-    """Regression: no per-call timeout must fall back to the session default --
-    aiohttp reads timeout=None as "no limit at all"."""
+    """Regression: no per-call timeout must fall back to the session's current
+    `timeout` -- aiohttp reads timeout=None as "no limit at all", and a value
+    set on the session after it was built used to be ignored."""
 
     seen: dict[str, Any] = {}
 
@@ -124,6 +128,8 @@ async def test_aiohttp_timeout_reaches_aiohttp_as_client_timeout(
 
     session = AiohttpSession(None)
     session._session = cast("aiohttp.ClientSession", Recording())
+    if session_timeout is not None:
+        session.timeout = session_timeout
 
     try:
         await session.make_request(REQUEST, timeout=timeout)
