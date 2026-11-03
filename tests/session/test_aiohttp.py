@@ -105,8 +105,12 @@ async def test_aiohttp_client_end_to_end_success() -> None:
     assert (await client(GetBalance())).total == 0
 
 
-async def test_aiohttp_per_call_timeout_is_converted() -> None:
-    """A per-call timeout must be wrapped in ClientTimeout, not passed raw."""
+@pytest.mark.parametrize(("timeout", "expected_total"), [(12, 12.0), (None, 60.0)])
+async def test_aiohttp_timeout_reaches_aiohttp_as_client_timeout(
+    timeout: int | None, expected_total: float
+) -> None:
+    """Regression: no per-call timeout must fall back to the session default --
+    aiohttp reads timeout=None as "no limit at all"."""
 
     seen: dict[str, Any] = {}
 
@@ -122,12 +126,12 @@ async def test_aiohttp_per_call_timeout_is_converted() -> None:
     session._session = cast("aiohttp.ClientSession", Recording())
 
     try:
-        await session.make_request(REQUEST, timeout=12)
+        await session.make_request(REQUEST, timeout=timeout)
     except TimeoutError:
         pass
 
     assert isinstance(seen["timeout"], aiohttp.ClientTimeout)
-    assert seen["timeout"].total == 12.0
+    assert seen["timeout"].total == expected_total
 
 
 def test_client_forwards_transport_kwargs_end_to_end() -> None:
@@ -153,7 +157,7 @@ if hasattr(aiohttp, "ConnectionTimeoutError"):
 @pytest.mark.parametrize("exc", _AIOHTTP_TIMEOUTS)
 async def test_aiohttp_timeouts_are_translated_to_builtin_timeout_error(exc: Exception) -> None:
     """On Python < 3.11 asyncio.TimeoutError is not the builtin TimeoutError,
-    so aiohttp's timeouts must be translated or async retries never fire."""
+    so aiohttp's timeouts must be translated to reach the session as one."""
 
     http = _RaisingClientSession(exc)
 
@@ -167,7 +171,7 @@ async def test_aiohttp_timeouts_are_translated_to_builtin_timeout_error(exc: Exc
     with pytest.raises(TimeoutError):
         await client(GetBalance())
 
-    assert http.calls == 3
+    assert http.calls == 1
 
 
 async def test_aiohttp_non_timeout_errors_still_propagate() -> None:

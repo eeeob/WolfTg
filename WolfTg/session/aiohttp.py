@@ -60,7 +60,10 @@ class AiohttpSession(Session):
             msg = "Session is not started. Call start() first."
             raise RuntimeError(msg)
 
-        client_timeout = ClientTimeout(total=float(timeout)) if timeout is not None else None
+        # timeout=None عند aiohttp يعني "بلا حد"، فنمرّر الافتراضي صراحةً
+        client_timeout = (
+            ClientTimeout(total=float(timeout)) if timeout is not None else self._timeout
+        )
 
         # On Python < 3.11 asyncio.TimeoutError is its own class rather than an
         # alias of the builtin, so aiohttp's timeouts would slip past the base

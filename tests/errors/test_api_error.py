@@ -61,6 +61,17 @@ def test_known_error_id_resolves_to_concrete_class(status_code: int, error_id: s
         )
 
 
+@pytest.mark.parametrize("error_value", [None, "x", {"attempts": 2}])
+def test_unexpected_value_shape_still_raises_the_api_error(error_value: JsonValue) -> None:
+    """Regression: a value that does not fit the message template ("{value[seconds]}")
+    used to raise TypeError/KeyError instead of the API error itself."""
+
+    with pytest.raises(exceptions.InvalidPassword, match="value="):
+        ApiError.raise_it(
+            400, _make_response("INVALID_PASSWORD", error_value=error_value), "SetCodeAccount"
+        )
+
+
 def test_unknown_status_code_raises_unknown_error() -> None:
     with pytest.raises(UnknownError):
         ApiError.raise_it(418, _make_response("X"), "SomeMethod")

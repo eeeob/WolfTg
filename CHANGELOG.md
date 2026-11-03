@@ -41,6 +41,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `WolfTg.session` (`Session`, the base with the retry loop, and `AiohttpSession`). Error
   handlers may still be plain functions or coroutines; plain ones run in a worker thread.
 - **Breaking:** `requests` is no longer a dependency.
+- **Breaking:** a request that times out is no longer sent again, since the server may
+  already have run it (a purchase, say); `retries` now applies to short rate limits only.
+  When the last attempt is still rate limited, `TooManyRequests` is raised instead of
+  `TimeoutError`.
 - **Breaking:** WolfTg no longer re-exports `pytrove` (or anything else); import helpers
   such as `safe_call` or `Number` from `pytrove` / `pytrove.typings`.
 - **Breaking:** `WolfTg.typings` now holds the validated field types `ValidPhoneNumber`,
@@ -73,8 +77,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- The retry loop re-raises `TooManyRequests` when the response has no `retry_after`, instead
-  of failing with `TypeError`.
+- The retry loop re-raises `TooManyRequests` when the response has no `retry_after`, or a
+  non-numeric one, instead of failing with `TypeError`.
+- Requests without a per-call `timeout` use the session's `timeout` (60s by default);
+  before, `AiohttpSession` sent them with no time limit at all.
+- An API error whose value does not fit its message template (for example `null` instead
+  of `{"attempts": ..., "seconds": ...}`) raises that error, instead of `TypeError` or
+  `KeyError`.
 
 ### Security
 

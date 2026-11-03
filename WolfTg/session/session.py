@@ -53,11 +53,15 @@ class Session:
         timeout: Number | None = None,
         sleep_threshold: Number | None = None,
     ) -> ApiType:
-        """Send `api_method`, retrying on timeouts and short rate limits.
+        """Send `api_method`, retrying only on short rate limits.
+
+        A timeout is not retried: the server may already have run the request
+        (a purchase, say), so sending it again could repeat it.
 
         Raises:
-            TooManyRequests: The server asked to wait longer than `sleep_threshold`.
-            TimeoutError: Every attempt timed out.
+            TooManyRequests: The server asked to wait longer than `sleep_threshold`,
+                gave no numeric wait, or was still limiting after the last attempt.
+            TimeoutError: The request timed out.
         """
         retries, sleep_threshold, req_data = self._resolve_call_params(
             api_method, retries, sleep_threshold
@@ -65,16 +69,17 @@ class Session:
         # اسم الـ method فقط: req_data يحمل الـ API key وقد يحمل password
         name = type(api_method).__name__
 
-        for i in range(1, retries + 1):
+        i = 0
+        while True:
+            i += 1
             log.debug("Attempt %d/%d | method=%s", i, retries, name)
 
             try:
                 status_code, content = await self.make_request(req_data, timeout=timeout)
-            except TimeoutError:
-                log.warning(
-                    "Attempt %d/%d timed out | method=%s timeout=%s", i, retries, name, timeout
-                )
-                continue
+            except TimeoutError as e:
+                log.warning("Timed out | method=%s timeout=%s", name, timeout)
+                msg = f"Request timed out for {name}"
+                raise TimeoutError(msg) from e
 
             try:
                 response = await self.check_response(api_method, status_code, content)
@@ -82,7 +87,12 @@ class Session:
             except TooManyRequests as e:
                 retry_after = e.value
 
-                if retry_after is None or retry_after > sleep_threshold:
+                # قيمة غير رقمية (مثل "30") لا تُقارن بالرقم، فنرفع الخطأ كما هو
+                if (
+                    not isinstance(retry_after, (int, float))
+                    or retry_after > sleep_threshold
+                    or i >= retries
+                ):
                     raise
 
                 log.warning(
@@ -93,9 +103,6 @@ class Session:
                     retries,
                 )
                 await asyncio.sleep(retry_after)
-
-        msg = f"Failed after {retries} retries for {name}"
-        raise TimeoutError(msg)
 
     async def check_response(
         self, method: ApiMethod[ApiType], status_code: int, content: str
@@ -118,8 +125,7 @@ class Session:
         if sleep_threshold is None:
             sleep_threshold = self.sleep_threshold
 
-        # Without this the retry loop's range() is empty and the request is
-        # never sent, which surfaces as a misleading "timed out" error.
+        # Reject a nonsense value instead of silently treating it as 1.
         if retries < 1:
             msg = f"retries must be >= 1, got {retries}"
             raise ValueError(msg)

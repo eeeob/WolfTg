@@ -39,11 +39,19 @@ class ApiError(Exception):
             value: Value reported by the API, formatted into `MESSAGE`.
             method_name: Name of the API method that caused the error.
         """
+        text = value
+        if self.STORE_VALUE:
+            try:
+                text = self.MESSAGE.format(value=value)
+            except (KeyError, IndexError, TypeError):
+                # value بشكل غير متوقع (مثل null بدل dict): لا نُسقط الخطأ الأصلي
+                text = f"{self.MESSAGE} (value={value!r})"
+
         super().__init__(
             "WolfTg says: [{} {}] - {} {}".format(
                 self.CODE,
                 self.ID or self.NAME,
-                self.MESSAGE.format(value=value) if self.STORE_VALUE else value,
+                text,
                 f'(caused by "{method_name}")' if method_name else "",
             )
         )
