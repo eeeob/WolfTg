@@ -81,14 +81,52 @@ result = asyncio.run(get_balance())
 
 ## الإعدادات
 
-يمكن ضبط العميل بخيارات مخصصة مثل:
+القيم الافتراضية للـ session تُمرَّر في `session_kwargs`، ويمكن تغيير `timeout` و`retries` و`sleep_threshold` لكل استدعاء:
 
-* API key
-* مهلة الطلب (timeout)
-* تطبيق HTTP session
-* إعدادات HTTP مخصصة
+```python
+client = Client(
+    api_key="YOUR_API_KEY",
+    session_kwargs={
+        "timeout": 30,  # seconds per request (default 60)
+        "retries": 3,  # attempts on a short rate limit (default 1)
+        "sleep_threshold": 60,  # longest rate-limit wait to sleep through (default 60)
+        "limit": 50,  # aiohttp connection pool size (default 100)
+    },
+)
 
-راجع توثيق الـ API لمعرفة كل الخيارات المتاحة.
+result = await client(GetBalance(), timeout=10)  # overrides the session default
+```
+
+`retries` يخص الـ rate limit فقط (HTTP 420). الطلب الذي ينتهي بـ timeout لا يُرسل مرة ثانية، لأن الخادم قد يكون نفّذه.
+
+يمكن استخدام transport آخر عبر `session_factory=`: subclass من `WolfTg.session.Session` ينفّذ `make_request`.
+
+## الأخطاء
+
+كل خطأ من الـ API هو subclass من `WolfTg.errors.ApiError`، واسمه مأخوذ من `error_id`:
+
+```python
+from WolfTg.enums import AccountSection
+from WolfTg.errors import ApiError, InsufficientBalance
+from WolfTg.methods import BuyAccount
+
+try:
+    await client(BuyAccount(country_code="us", section=AccountSection.ACTIVE))
+except InsufficientBalance:
+    ...
+except ApiError as e:
+    print(e)
+```
+
+يمكن أيضاً تسجيل handlers على العميل. تُشغَّل ثم يُعاد رفع الخطأ:
+
+```python
+async def log_error(error, client, method):
+    print(type(method).__name__, error)
+
+
+client = Client(api_key="YOUR_API_KEY", error_handlers={ApiError: log_error})
+```
 
 ## التوثيق
 
@@ -104,4 +142,4 @@ https://github.com/eeeob/WolfTg
 
 ## الترخيص
 
-هذا المشروع مرخّص بموجب MIT License (أو الترخيص المرفق مع هذا المستودع).
+هذا المشروع مرخّص بموجب MIT License؛ انظر [LICENSE](https://github.com/eeeob/WolfTg/blob/main/LICENSE).

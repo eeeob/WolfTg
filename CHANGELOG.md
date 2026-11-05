@@ -94,7 +94,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- Retry logs and the final `TimeoutError` no longer include the request (the `X-API-Key`
+- Retry logs and `TimeoutError` no longer include the request (the `X-API-Key`
   header and the JSON body, which can hold a `password` or `code`); they name only the API
   method.
 - `RequestData`'s `repr` omits its headers and JSON body.

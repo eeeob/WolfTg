@@ -40,7 +40,7 @@ def start() -> None:
     A failed fetch or generator run is printed and skipped, not raised.
     """
     for file, url, timeout, func_name in (ERRORS, SCHEMA):
-        # urlopen يرمي HTTPError لأي status >= 400، كما كان raise_for_status
+        # urlopen يرمي HTTPError لأي رد غير 2xx بعد التحويلات (redirects)
         try:
             with urllib.request.urlopen(url, timeout=timeout) as response:
                 data = json.load(response)

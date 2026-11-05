@@ -76,17 +76,9 @@ class Client:
         self.__api_key = api_key
         self.__context: dict[str, Any] = dict(context or {})
 
-        # Which ApiMethod instances THIS client has already injected its own
-        # context into -- scoped per client, so a different client reusing the
-        # same instance still gets its one shot. ApiMethod isn't hashable
-        # (plain pydantic models aren't), so it can't be a WeakSet element or
-        # a WeakKeyDictionary key -- both need to hash the referent. Keying by
-        # id() sidesteps that (an int is always hashable), and a
-        # WeakValueDictionary only requires the *value* to support weak refs,
-        # which ApiMethod does -- entries are evicted automatically once the
-        # instance is garbage-collected, with no manual finalizer needed, and
-        # a later object reusing the same id() can't be mistaken for the
-        # original since the old entry is already gone by then.
+        # Methods this client already merged its context into, per client. Keyed by
+        # id() because ApiMethod is not hashable (no WeakSet); the weak value drops
+        # the entry when the method is collected, so a reused id() never matches.
         self.__ctx_applied_ids: WeakValueDictionary[int, ApiMethod] = WeakValueDictionary()
 
         # آخر خطوة: الـ session_factory يستلم عميلًا مكتمل الإعداد
@@ -105,6 +97,17 @@ class Client:
         Per-call `retries`, `timeout` and `sleep_threshold` override the session
         defaults. On failure, the matching error handler (from `error_handlers`
         first, then the client's own) runs and the exception is re-raised.
+
+        Returns:
+            The method's result, typed by its `__returning__` model.
+
+        Raises:
+            ApiError: The API returned an error; the subclass matches its `error_id`.
+            TooManyRequests: Still rate limited after `retries` attempts, or asked to wait
+                longer than `sleep_threshold`.
+            TimeoutError: The request timed out; it is not sent again.
+            ValueError: `retries` is less than 1.
+            RuntimeError: The session was not started (use `async with Client(...)`).
         """
         self._apply_context(method)
 

@@ -79,14 +79,56 @@ result = asyncio.run(get_balance())
 
 ## Configuration
 
-The client can be configured with custom options such as:
+Session defaults go in `session_kwargs`; `timeout`, `retries` and `sleep_threshold` can also be
+set per call:
 
-* API key
-* Request timeout
-* HTTP session implementation
-* Custom HTTP settings
+```python
+client = Client(
+    api_key="YOUR_API_KEY",
+    session_kwargs={
+        "timeout": 30,  # seconds per request (default 60)
+        "retries": 3,  # attempts on a short rate limit (default 1)
+        "sleep_threshold": 60,  # longest rate-limit wait to sleep through (default 60)
+        "limit": 50,  # aiohttp connection pool size (default 100)
+    },
+)
 
-Refer to the API documentation for all available options.
+result = await client(GetBalance(), timeout=10)  # overrides the session default
+```
+
+`retries` only applies to rate limits (HTTP 420). A request that times out is never sent again,
+because the server may already have run it.
+
+A different transport can be plugged in with `session_factory=`: a subclass of
+`WolfTg.session.Session` that implements `make_request`.
+
+## Errors
+
+Every API error is a subclass of `WolfTg.errors.ApiError`, named after its `error_id`:
+
+```python
+from WolfTg.enums import AccountSection
+from WolfTg.errors import ApiError, InsufficientBalance
+from WolfTg.methods import BuyAccount
+
+try:
+    await client(BuyAccount(country_code="us", section=AccountSection.ACTIVE))
+except InsufficientBalance:
+    ...
+except ApiError as e:
+    print(e)
+```
+
+Handlers can also be registered on the client. They run, and then the exception is raised
+again:
+
+```python
+async def log_error(error, client, method):
+    print(type(method).__name__, error)
+
+
+client = Client(api_key="YOUR_API_KEY", error_handlers={ApiError: log_error})
+```
 
 ## Documentation
 
@@ -102,4 +144,4 @@ https://github.com/eeeob/WolfTg
 
 ## License
 
-This project is licensed under the MIT License (or the license included with this repository).
+This project is licensed under the MIT License; see [LICENSE](https://github.com/eeeob/WolfTg/blob/main/LICENSE).
