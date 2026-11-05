@@ -31,7 +31,7 @@ class {name}(ApiError):
 
 CLASS_TEMPLATE = '''
 class {name}({base_name}):
-    """{doc}"""
+    {doc}
     ID = {id}
     """``str``: Error ID"""
     MESSAGE = __doc__
@@ -39,7 +39,7 @@ class {name}({base_name}):
 
 CLASS_CTX_TEMPLATE = '''
 class {name}({base_name}):
-    """{doc}"""
+    {doc}
     ID = {id}
     """``str``: Error ID"""
     MESSAGE = __doc__
@@ -59,9 +59,10 @@ def screaming_to_pascal(name: str) -> str:
     return pascal
 
 
-def escape_doc(text: str) -> str:
-    """Escape `text` for a triple-quoted docstring; the runtime `__doc__` is unchanged."""
-    return text.replace("\\", "\\\\").replace('"', '\\"')
+def literal(text: str) -> str:
+    """Render API text as a Python string literal, so it can only ever be data."""
+    # JSON string escapes are valid Python escapes too
+    return json.dumps(text, ensure_ascii=False)
 
 
 def start() -> None:
@@ -105,7 +106,8 @@ def start() -> None:
 
             cls_name = screaming_to_pascal(error_id)
 
-            all_text += f'        {json.dumps(error_id)}: "{cls_name}", \n'
+            id_literal = literal(error_id)
+            all_text += f'        {id_literal}: "{cls_name}", \n'
 
             template = CLASS_CTX_TEMPLATE if "{context" in error_doc else CLASS_TEMPLATE
 
@@ -114,8 +116,8 @@ def start() -> None:
                     {
                         "name": cls_name,
                         "base_name": base_name,
-                        "doc": escape_doc(error_doc),
-                        "id": json.dumps(error_id),
+                        "doc": literal(error_doc),
+                        "id": id_literal,
                     }
                 )
                 + "\n\n"

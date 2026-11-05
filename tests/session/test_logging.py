@@ -10,13 +10,9 @@ import pytest
 from WolfTg import Client
 from WolfTg.methods import SetPasswordAccount
 
-from support import OK_BODY, FakeSession, rate_limited_body
+from support import OK_BODY, TimingOutSession, rate_limited_body
 
 if TYPE_CHECKING:
-    from pytrove.typings import Number
-
-    from WolfTg.models import RequestData
-
     from support import SessionFactory
 
 API_KEY = "K-must-not-be-logged"
@@ -32,23 +28,16 @@ def _assert_no_secrets(text: str) -> None:
     assert PASSWORD not in text
 
 
-class _TimingOut(FakeSession):
-    async def make_request(
-        self, request_data: RequestData, *, timeout: Number | None = None
-    ) -> tuple[int, str]:
-        raise TimeoutError
-
-
 async def test_timeouts_keep_secrets_out_of_logs_and_error(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Regression: the attempt logs and the final TimeoutError printed the whole request,
     including the X-API-Key header and the password in the body."""
     caplog.set_level(logging.DEBUG, logger="WolfTg")
-    client = Client(api_key=API_KEY, session_factory=_TimingOut)
+    client = Client(api_key=API_KEY, session_factory=TimingOutSession)
 
     with pytest.raises(TimeoutError) as exc:
-        await client(_method(), retries=2)
+        await client(_method())
 
     assert "SetPasswordAccount" in str(exc.value)
     _assert_no_secrets(str(exc.value))

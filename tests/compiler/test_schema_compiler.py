@@ -7,9 +7,7 @@ pytrove names things shows up here as a diff against the committed tree.
 
 from __future__ import annotations as _annotations
 
-import importlib.util
 import json
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -17,24 +15,17 @@ from pytrove import to_snake_case
 
 import WolfTg
 
+from support import load_module
+
 PACKAGE = Path(WolfTg.__file__).resolve().parent
 ROOT = PACKAGE.parent
 COMPILER = ROOT / "compiler" / "schema" / "compiler.py"
 
 
-def _load() -> Any:
-    spec = importlib.util.spec_from_file_location("wolftg_schema_compiler", COMPILER)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
 def _generate() -> tuple[Any, dict[str, str]]:
     """Everything the generator would write, as {relative path: text}; nothing touches disk."""
 
-    gen = _load()
+    gen = load_module(COMPILER, "wolftg_schema_compiler")
     out: dict[str, str] = {}
 
     gen.reset = lambda package: None

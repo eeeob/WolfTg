@@ -10,7 +10,7 @@ from WolfTg import Client
 from WolfTg.methods import GetBalance
 from WolfTg.errors import TooManyRequests
 
-from support import OK_BODY, FakeSession, rate_limited_body
+from support import OK_BODY, FakeSession, TimingOutSession, rate_limited_body
 
 if TYPE_CHECKING:
     from support import SessionFactory
@@ -132,15 +132,12 @@ async def test_timeout_is_not_retried(session_factory: SessionFactory) -> None:
     """Regression: a timed-out request was sent again, which could repeat a
     purchase the server had already made."""
 
-    class TimingOut(FakeSession):
-        async def make_request(self, *args: object, **kwargs: object) -> tuple[int, str]:
-            self.calls += 1
-            raise TimeoutError
-
-    client = Client(api_key="K", session_factory=lambda c, **kw: TimingOut(c, retries=3, **kw))
+    client = Client(
+        api_key="K", session_factory=lambda c, **kw: TimingOutSession(c, retries=3, **kw)
+    )
 
     with pytest.raises(TimeoutError, match="GetBalance"):
         await client(GetBalance())
 
-    assert isinstance(client.session, TimingOut)
+    assert isinstance(client.session, TimingOutSession)
     assert client.session.calls == 1

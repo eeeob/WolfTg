@@ -61,8 +61,8 @@ class Session:
                 gave no numeric wait, or was still limiting after the last attempt.
             TimeoutError: The request timed out.
         """
-        retries, sleep_threshold, req_data = self._resolve_call_params(
-            api_method, retries, sleep_threshold
+        retries, timeout, sleep_threshold, req_data = self._resolve_call_params(
+            api_method, retries, timeout, sleep_threshold
         )
         # اسم الـ method فقط: req_data يحمل الـ API key وقد يحمل password
         name = type(api_method).__name__
@@ -80,7 +80,7 @@ class Session:
                 raise TimeoutError(msg) from e
 
             try:
-                response = self._parse_and_validate_response(api_method, status_code, content)
+                response = self._parse_and_validate_response(api_method, name, status_code, content)
                 return cast("ApiType", response.result)
             except TooManyRequests as e:
                 retry_after = e.value
@@ -106,11 +106,16 @@ class Session:
         self,
         api_method: ApiMethod,
         retries: int | None,
+        timeout: Number | None,
         sleep_threshold: Number | None,
-    ) -> tuple[int, Number, RequestData]:
+    ) -> tuple[int, Number, Number, RequestData]:
 
         if retries is None:
             retries = self.retries
+
+        # الـ transport يستلم رقماً دائماً: aiohttp مثلاً تفسّر None كبلا حد
+        if timeout is None:
+            timeout = self.timeout
 
         if sleep_threshold is None:
             sleep_threshold = self.sleep_threshold
@@ -122,13 +127,11 @@ class Session:
 
         req_data = self.client.config.build_request(self.client.api_key, api_method)
 
-        return retries, sleep_threshold, req_data
+        return retries, timeout, sleep_threshold, req_data
 
     def _parse_and_validate_response(
-        self, method: ApiMethod[ApiType], status_code: int, content: str
+        self, method: ApiMethod[ApiType], method_name: str, status_code: int, content: str
     ) -> Response[ApiType]:
-
-        method_name = type(method).__name__
 
         try:
             data = json.loads(content)
@@ -150,10 +153,8 @@ class Session:
 
         ApiError.raise_it(status_code, response, method_name)
 
-    async def make_request(
-        self, request_data: RequestData, *, timeout: Number | None = None
-    ) -> tuple[int, str]:
-        """Send `request_data` and return `(status_code, body_text)`."""
+    async def make_request(self, request_data: RequestData, *, timeout: Number) -> tuple[int, str]:
+        """Send `request_data` and return `(status_code, body_text)` within `timeout` seconds."""
         raise NotImplementedError
 
     async def start(self) -> None:

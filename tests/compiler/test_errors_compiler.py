@@ -2,9 +2,6 @@
 
 from __future__ import annotations as _annotations
 
-import importlib.util
-import json
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -12,19 +9,12 @@ import pytest
 
 import WolfTg
 
+from support import load_module
+
 COMPILER = Path(WolfTg.__file__).resolve().parent.parent / "compiler" / "errors" / "compiler.py"
 
 
-def _load() -> Any:
-    spec = importlib.util.spec_from_file_location("wolftg_errors_compiler", COMPILER)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-GEN = _load()
+GEN = load_module(COMPILER, "wolftg_errors_compiler")
 
 
 @pytest.mark.parametrize(
@@ -38,8 +28,8 @@ def test_error_doc_and_id_stay_data_in_generated_code(doc: str) -> None:
         {
             "name": "Boom",
             "base_name": "Exception",
-            "doc": GEN.escape_doc(doc),
-            "id": json.dumps('A"B'),
+            "doc": GEN.literal(doc),
+            "id": GEN.literal('A"B'),
         }
     )
     namespace: dict[str, Any] = {}

@@ -10,7 +10,7 @@ class Flood(ApiError):
     NAME = __doc__
 
 class TooManyRequests(Flood):
-    """Too many requests. Please try again after {value}s."""
+    "Too many requests. Please try again after {value}s."
     ID = "TOO_MANY_REQUESTS"
     """``str``: Error ID"""
     MESSAGE = __doc__

@@ -43,6 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** `requests` is no longer a dependency.
 - **Breaking:** `Session.check_response` is removed; responses are parsed directly in the
   event loop instead of a worker thread, since the bodies are small.
+- **Breaking:** `Session.make_request` always receives a number as `timeout`: `Session`
+  resolves the default from its own `timeout`, so a custom transport no longer handles `None`.
 - **Breaking:** a request that times out is no longer sent again, since the server may
   already have run it (a purchase, say); `retries` now applies to short rate limits only.
   When the last attempt is still rate limited, `TooManyRequests` is raised instead of

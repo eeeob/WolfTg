@@ -46,9 +46,7 @@ class AiohttpSession(Session):
             "loop": loop,
         }
 
-    async def make_request(
-        self, request_data: RequestData, *, timeout: Number | None = None
-    ) -> tuple[int, str]:
+    async def make_request(self, request_data: RequestData, *, timeout: Number) -> tuple[int, str]:
         """Send `request_data` and return the status code and body text.
 
         Raises:
@@ -59,9 +57,7 @@ class AiohttpSession(Session):
             msg = "Session is not started. Call start() first."
             raise RuntimeError(msg)
 
-        # timeout=None عند aiohttp يعني "بلا حد"، فنمرّر self.timeout صراحةً،
-        # ونقرؤه وقت الطلب ليصل أي تغيير عليه بعد الإنشاء
-        client_timeout = ClientTimeout(total=float(self.timeout if timeout is None else timeout))
+        client_timeout = ClientTimeout(total=float(timeout))
 
         # On Python < 3.11 asyncio.TimeoutError is its own class rather than an
         # alias of the builtin, so aiohttp's timeouts would slip past the base

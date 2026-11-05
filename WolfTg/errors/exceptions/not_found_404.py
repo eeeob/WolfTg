@@ -10,19 +10,19 @@ class NotFound(ApiError):
     NAME = __doc__
 
 class NotFoundOtpCode(NotFound):
-    """OTP code is not available for this session at the moment"""
+    "OTP code is not available for this session at the moment"
     ID = "NOT_FOUND_OTP_CODE"
     """``str``: Error ID"""
     MESSAGE = __doc__
 
 class OrderNotFound(NotFound):
-    """Order {value} not found"""
+    "Order {value} not found"
     ID = "ORDER_NOT_FOUND"
     """``str``: Error ID"""
     MESSAGE = __doc__
 
 class PhoneNumberUnoccupied(NotFound):
-    """The phone number is not registered on Telegram"""
+    "The phone number is not registered on Telegram"
     ID = "PHONE_NUMBER_UNOCCUPIED"
     """``str``: Error ID"""
     MESSAGE = __doc__

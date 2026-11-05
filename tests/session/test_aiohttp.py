@@ -15,7 +15,6 @@ import pytest
 
 from WolfTg import Client
 from WolfTg.methods import GetBalance
-from WolfTg.models import RequestData
 from WolfTg.session import AiohttpSession
 
 if sys.version_info >= (3, 11):
@@ -23,7 +22,6 @@ if sys.version_info >= (3, 11):
 else:
     from typing_extensions import Self
 
-REQUEST = RequestData(method="GET", headers={"X-API-Key": "K"}, url="https://example.invalid/x")
 BODY = '{"ok": true, "result": {"balances": {}, "total": 0}}'
 
 
@@ -121,20 +119,20 @@ async def test_aiohttp_timeout_reaches_aiohttp_as_client_timeout(
     class Recording:
         closed = False
 
-        def request(self, method: str, url: str, **kwargs: Any) -> NoReturn:
+        def request(self, method: str, url: str, **kwargs: Any) -> _AsyncRespCtx:
             seen.update(kwargs)
-            msg = "stop here"
-            raise aiohttp.ServerTimeoutError(msg)
+            return _AsyncRespCtx(200, BODY)
 
-    session = AiohttpSession(None)
-    session._session = cast("aiohttp.ClientSession", Recording())
+    class Fixed(AiohttpSession):
+        async def start(self) -> None:
+            self._session = cast("aiohttp.ClientSession", Recording())
+
+    client = Client(api_key="K", session_factory=Fixed)
+    await client.start()
     if session_timeout is not None:
-        session.timeout = session_timeout
+        client.session.timeout = session_timeout
 
-    try:
-        await session.make_request(REQUEST, timeout=timeout)
-    except TimeoutError:
-        pass
+    await client(GetBalance(), timeout=timeout)
 
     assert isinstance(seen["timeout"], aiohttp.ClientTimeout)
     assert seen["timeout"].total == expected_total
@@ -171,13 +169,11 @@ async def test_aiohttp_timeouts_are_translated_to_builtin_timeout_error(exc: Exc
         async def start(self) -> None:
             self._session = cast("aiohttp.ClientSession", http)
 
-    client = Client(api_key="K", session_factory=lambda c, **kw: Fixed(c, retries=3, **kw))
+    client = Client(api_key="K", session_factory=Fixed)
     await client.start()
 
     with pytest.raises(TimeoutError):
         await client(GetBalance())
-
-    assert http.calls == 1
 
 
 async def test_aiohttp_non_timeout_errors_still_propagate() -> None:

@@ -10,7 +10,7 @@ class ServiceUnavailable(ApiError):
     NAME = __doc__
 
 class ApiUnavailable(ServiceUnavailable):
-    """The API is currently unavailable"""
+    "The API is currently unavailable"
     ID = "API_UNAVAILABLE"
     """``str``: Error ID"""
     MESSAGE = __doc__

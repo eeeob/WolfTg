@@ -10,43 +10,43 @@ class BadRequest(ApiError):
     NAME = __doc__
 
 class ChangedPassword(BadRequest):
-    """The password is Changed. You have {value[attempts]} attempts remaining Within {value[seconds]} seconds. Hint: {value[hint]}"""
+    "The password is Changed. You have {value[attempts]} attempts remaining Within {value[seconds]} seconds. Hint: {value[hint]}"
     ID = "CHANGED_PASSWORD"
     """``str``: Error ID"""
     MESSAGE = __doc__
 
 class ExpiredVerificationCode(BadRequest):
-    """The verification code is expired. The operation was cancelled."""
+    "The verification code is expired. The operation was cancelled."
     ID = "EXPIRED_VERIFICATION_CODE"
     """``str``: Error ID"""
     MESSAGE = __doc__
 
 class InvalidContentType(BadRequest):
-    """Content-Type must be application/json"""
+    "Content-Type must be application/json"
     ID = "INVALID_CONTENT_TYPE"
     """``str``: Error ID"""
     MESSAGE = __doc__
 
 class InvalidPassword(BadRequest):
-    """The password is invalid. You have {value[attempts]} attempts remaining Within {value[seconds]} seconds. Hint: {value[hint]}"""
+    "The password is invalid. You have {value[attempts]} attempts remaining Within {value[seconds]} seconds. Hint: {value[hint]}"
     ID = "INVALID_PASSWORD"
     """``str``: Error ID"""
     MESSAGE = __doc__
 
 class InvalidPhoneNumber(BadRequest):
-    """The phone_number is invalid. It may be prohibited, restricted, etc. The operation was cancelled."""
+    "The phone_number is invalid. It may be prohibited, restricted, etc. The operation was cancelled."
     ID = "INVALID_PHONE_NUMBER"
     """``str``: Error ID"""
     MESSAGE = __doc__
 
 class InvalidUserId(BadRequest):
-    """User id {value} is invalid"""
+    "User id {value} is invalid"
     ID = "INVALID_USER_ID"
     """``str``: Error ID"""
     MESSAGE = __doc__
 
 class InvalidVerificationCode(BadRequest):
-    """The verification code is invalid. You have {value[attempts]} attempts remaining Within {value[seconds]} seconds"""
+    "The verification code is invalid. You have {value[attempts]} attempts remaining Within {value[seconds]} seconds"
     ID = "INVALID_VERIFICATION_CODE"
     """``str``: Error ID"""
     MESSAGE = __doc__
