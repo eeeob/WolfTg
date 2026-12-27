@@ -32,7 +32,7 @@ For the latest updates directly from GitHub (not tied to a released version):
 pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall
 ```
 ### 🔹 Without Deps
-Install the dependencies yourself first: `pydantic`, `aiohttp[speedups]`, `pytrove`, and `typing-extensions` on Python 3.10.
+Install the dependencies yourself first: `pydantic`, `aiohttp[speedups]`, and `typing-extensions` on Python 3.10.
 ```bash
 pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall --no-deps
 ```

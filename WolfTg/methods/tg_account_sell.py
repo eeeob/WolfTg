@@ -2,7 +2,6 @@
 # Do not edit manually.
 
 from typing import Literal
-from pytrove.typings import Number
 from ..methods.base import ApiMethod, ApiObject
 
 
@@ -12,7 +11,7 @@ class TgAccountSellResult(ApiObject):
     phone_number: str
     """Telegram account phone number in international E.164 format, including the leading '+'."""
 
-    expires_at: Number
+    expires_at: int | float
     """Unix timestamp (seconds, UTC) after which the login code request expires and the sell attempt is discarded."""
 
     remaining_attempts: int

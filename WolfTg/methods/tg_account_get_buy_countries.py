@@ -3,12 +3,11 @@
 
 from typing import Literal
 from pydantic import Field
-from pytrove.typings import Number
 from ..methods.base import ApiMethod, ApiObject
 
 
 class _TgAccountGetBuyCountriesSections(ApiObject):
-    price: Number
+    price: int | float
 
     qty: int
 

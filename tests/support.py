@@ -14,8 +14,6 @@ from WolfTg.session import Session
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from pytrove.typings import Number
-
     from WolfTg.session import RequestData
 
 OK_BODY = '{"ok": true, "result": {"balances": {"top_up": 1.0}, "total": 1.0}}'
@@ -41,7 +39,7 @@ class FakeSession(Session):
         self.calls = 0
 
     async def make_request(
-        self, request_data: RequestData, *, timeout: Number | None
+        self, request_data: RequestData, *, timeout: float | None
     ) -> tuple[int, str]:
         self.calls += 1
         self.last_request = request_data
@@ -53,7 +51,7 @@ class TimingOutSession(FakeSession):
     """Session whose every request times out; still counts `calls`."""
 
     async def make_request(
-        self, request_data: RequestData, *, timeout: Number | None
+        self, request_data: RequestData, *, timeout: float | None
     ) -> tuple[int, str]:
         self.calls += 1
         raise TimeoutError

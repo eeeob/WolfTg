@@ -34,7 +34,6 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
-          body: "Changelog: https://github.com/eeeob/WolfTg/blob/${{ github.ref_name }}/CHANGELOG.md"
           generate_release_notes: true
           make_latest: true
           draft: false

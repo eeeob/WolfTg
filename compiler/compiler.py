@@ -58,7 +58,6 @@ IMPORT_SOURCES = {
     "Any": "typing",
     "Literal": "typing",
     "Field": "pydantic",
-    "Number": "pytrove.typings",
     "ApiError": ".api_error",
     "ApiObject": "..methods.base",
     "ApiMethod": "..methods.base",
@@ -202,8 +201,6 @@ def compile_type(schema: dict, path: str, module: Module) -> str:
         return f"Literal[{', '.join(literal(value) for value in schema['enum'])}]"
 
     if members := schema.get("anyOf"):
-        if {"integer", "number"} <= {member.get("type") for member in members}:
-            members = [{"type": "Number"}, *(m for m in members if m.get("type") == "null")]
         # `None` last, as `X | None`
         members = sorted(members, key=lambda member: member.get("type") == "null")
         return " | ".join(dedupe([compile_type(m, path, module) for m in members]))
@@ -224,9 +221,6 @@ def compile_type(schema: dict, path: str, module: Module) -> str:
 
     if kind == "array":
         return f"list[{compile_type(schema['items'], f'{path}.item', module)}]"
-
-    if kind == "Number":
-        return "Number"
 
     if kind == "null":
         return "None"

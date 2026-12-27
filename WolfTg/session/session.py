@@ -25,7 +25,6 @@ import json
 import logging
 
 if TYPE_CHECKING:
-    from pytrove.typings import Number
     from ..methods import ApiType
 
 log = logging.getLogger(__name__)
@@ -57,9 +56,9 @@ class Session(ABC):
         request_data: RequestData,
         *,
         retries: int,
-        timeout: Number | None,
-        sleep_threshold: Number,
-        retry_delay: Number,
+        timeout: float | None,
+        sleep_threshold: float,
+        retry_delay: float,
     ) -> ApiType:
         """Send `request_data`, retrying the failures that are known to be safe to repeat.
 
@@ -126,7 +125,7 @@ class Session(ABC):
         api_method: ApiMethod[ApiType],
         request_data: RequestData,
         *,
-        timeout: Number | None,
+        timeout: float | None,
     ) -> ApiType:
         """Send `request_data` once and return the parsed result.
 
@@ -173,7 +172,7 @@ class Session(ABC):
 
     @abstractmethod
     async def make_request(
-        self, request_data: RequestData, *, timeout: Number | None
+        self, request_data: RequestData, *, timeout: float | None
     ) -> tuple[int, str]:
         """Send `request_data` and return `(status_code, body_text)`.
 

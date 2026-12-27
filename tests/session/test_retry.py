@@ -13,8 +13,6 @@ from WolfTg.errors import ApiError, ConnectionFailedError, TooManyRequests
 from support import OK_BODY, FakeSession, TimingOutSession, error_body, rate_limited_body
 
 if TYPE_CHECKING:
-    from pytrove.typings import Number
-
     from WolfTg.session import RequestData
     from support import SessionFactory
 
@@ -213,7 +211,7 @@ async def test_other_errors_are_not_retried(
 async def test_connection_that_never_opened_is_retried(slept: list[float]) -> None:
     class Offline(FakeSession):
         async def make_request(
-            self, request_data: RequestData, *, timeout: Number | None
+            self, request_data: RequestData, *, timeout: float | None
         ) -> tuple[int, str]:
             self.calls += 1
             raise ConnectionFailedError

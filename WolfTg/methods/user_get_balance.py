@@ -2,17 +2,16 @@
 # Do not edit manually.
 
 from typing import Literal
-from pytrove.typings import Number
 from ..methods.base import ApiMethod, ApiObject
 
 
 class UserGetBalanceResult(ApiObject):
     """The caller's wallet balances by type, and their total."""
 
-    balances: dict[Literal["tg_account_sales", "top_up", "reward"], Number]
+    balances: dict[Literal["tg_account_sales", "top_up", "reward"], int | float]
     """Available balance broken down by wallet type."""
 
-    total: Number
+    total: int | float
     """Sum of all wallet balances."""
 
 

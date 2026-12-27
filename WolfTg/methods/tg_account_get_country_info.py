@@ -2,14 +2,13 @@
 # Do not edit manually.
 
 from typing import Literal
-from pytrove.typings import Number
 from ..methods.base import ApiMethod, ApiObject
 
 
 class _TgAccountGetCountryInfoBuyOptions(ApiObject):
     is_open: bool
 
-    price: Number | None = None
+    price: int | float | None = None
 
     qty: int | None = None
 
@@ -17,7 +16,7 @@ class _TgAccountGetCountryInfoBuyOptions(ApiObject):
 class _TgAccountGetCountryInfoSellOptions(ApiObject):
     is_open: bool
 
-    price: Number | None = None
+    price: int | float | None = None
 
     checking_time: int | None = None
 

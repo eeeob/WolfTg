@@ -2,7 +2,6 @@
 # Do not edit manually.
 
 from typing import Literal
-from pytrove.typings import Number
 from ..methods.base import ApiMethod, ApiObject
 
 
@@ -12,7 +11,7 @@ class TgAccountBuyResult(ApiObject):
     phone_number: str
     """Telegram account phone number in international E.164 format, including the leading '+'."""
 
-    price: Number
+    price: int | float
     """Amount deducted from the buyer's balance for this account."""
 
 

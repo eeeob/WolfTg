@@ -34,7 +34,7 @@ pip install WolfTg
 pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall
 ```
 ### 🔹 بدون التبعيات
-ثبّت التبعيات بنفسك أولًا: `pydantic` و `aiohttp[speedups]` و `pytrove`، و `typing-extensions` على Python 3.10.
+ثبّت التبعيات بنفسك أولًا: `pydantic` و `aiohttp[speedups]` و `typing-extensions` على Python 3.10.
 ```bash
 pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall --no-deps
 ```

@@ -2,7 +2,6 @@
 # Do not edit manually.
 
 from typing import Literal
-from pytrove.typings import Number
 from .api_error import ApiError
 from ..methods.base import ApiObject
 
@@ -18,7 +17,7 @@ class TgAccountLoginCodeInvalidParameters(ApiObject):
     remaining_attempts: int
     """Code attempts the seller has left."""
 
-    expires_at: Number
+    expires_at: int | float
     """When the code attempts expire, as a UTC Unix timestamp in seconds."""
 
 
@@ -34,7 +33,7 @@ class TgAccountPasswordChangedParameters(ApiObject):
     remaining_attempts: int
     """Password attempts the seller has left."""
 
-    expires_at: Number
+    expires_at: int | float
     """When the password attempts expire, as a UTC Unix timestamp in seconds."""
 
     hint: str | None = None
@@ -53,7 +52,7 @@ class TgAccountPasswordInvalidParameters(ApiObject):
     remaining_attempts: int
     """Password attempts the seller has left."""
 
-    expires_at: Number
+    expires_at: int | float
     """When the password attempts expire, as a UTC Unix timestamp in seconds."""
 
     hint: str | None = None
@@ -82,7 +81,7 @@ class TgAccountPasswordNeededParameters(ApiObject):
     remaining_attempts: int
     """Password attempts the seller is given."""
 
-    expires_at: Number
+    expires_at: int | float
     """When the password attempts expire, as a UTC Unix timestamp in seconds."""
 
     hint: str | None = None
@@ -140,7 +139,7 @@ class UserBannedParameters(ApiObject):
     ban_type: Literal["tg_account_sell", "tg_account_buy"]
     """What the user is banned from."""
 
-    ban_duration: Number | None = None
+    ban_duration: int | float | None = None
     """Seconds left of the ban; missing when the ban is permanent."""
 
 
@@ -198,7 +197,7 @@ class TgAccountAlreadyStored(Conflict):
 
 
 class TgAccountFloodWaitParameters(ApiObject):
-    wait_seconds: Number
+    wait_seconds: int | float
     """Seconds Telegram asks to wait before the next request for this account."""
 
 
@@ -249,13 +248,13 @@ class TgAccountSectionClosed(Conflict):
 
 
 class TgAccountSellFloodWaitParameters(ApiObject):
-    wait_seconds: Number
+    wait_seconds: int | float
     """Seconds Telegram asks to wait before the next try for this account."""
 
     remaining_attempts: int
     """Attempts the seller has left in the current step."""
 
-    expires_at: Number
+    expires_at: int | float
     """When the attempts of the current step expire, as a UTC Unix timestamp in seconds."""
 
     hint: str | None = None
@@ -277,7 +276,7 @@ class TgAccountSellStatusMismatchParameters(ApiObject):
     remaining_attempts: int
     """Submission attempts left for the step."""
 
-    expires_at: Number
+    expires_at: int | float
     """When the step expires and the account is released, as a UTC Unix timestamp in seconds."""
 
     hint: str | None = None
@@ -305,7 +304,7 @@ class TgAccountStatusInvalid(Conflict):
 
 
 class TooManyRequestsParameters(ApiObject):
-    retry_after: Number
+    retry_after: int | float
     """Seconds until the rate limit takes the next request."""
 
 

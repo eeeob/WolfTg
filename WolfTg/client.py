@@ -12,7 +12,6 @@ import sys
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from pytrove.typings import Number
     from .methods import ApiMethod, ApiType
 
 if sys.version_info >= (3, 11):
@@ -38,9 +37,9 @@ class Client:
         *,
         base_url: str = "https://wolf-tg.com/api",
         retries: int = 1,
-        timeout: Number | None = 60,
-        sleep_threshold: Number = 60,
-        retry_delay: Number = 5,
+        timeout: float | None = 60,
+        sleep_threshold: float = 60,
+        retry_delay: float = 5,
     ) -> None:
         """Create the client and its session.
 
@@ -72,9 +71,9 @@ class Client:
         self,
         method: ApiMethod[ApiType],
         retries: int | None = None,
-        timeout: Number | None | EllipsisType = ...,
-        sleep_threshold: Number | None = None,
-        retry_delay: Number | None = None,
+        timeout: float | None | EllipsisType = ...,
+        sleep_threshold: float | None = None,
+        retry_delay: float | None = None,
     ) -> ApiType:
         """Send `method` and return its result.
 

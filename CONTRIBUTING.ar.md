@@ -68,19 +68,12 @@ uv run python compiler/compiler.py                 # offline, from compiler/open
 - لا تضع بيانات الطلب أو كلمات المرور أو رموز التحقق أو الـ headers في رسائل الـ logs أو الـ exceptions.
 - حلقة الـ retry موجودة في مكان واحد: `Session.__call__` في `WolfTg/session/session.py`. أي
   transport (مثل `AiohttpSession`) يرث `Session` وينفّذ `make_request`.
-- استورد الأسماء الخارجية (`pytrove` والمكتبة القياسية) من مكتبتها مباشرة؛ WolfTg لا يعيد تصديرها.
+- استورد الأسماء الخارجية (التبعيات والمكتبة القياسية) من مكتبتها مباشرة؛ WolfTg لا يعيد تصديرها.
 - يجب أن يعمل الكود على Python 3.10 (`ruff` يستهدف `py310`).
-
-## سجل التغييرات
-
-أضف مدخلًا قصيرًا موجّهًا للمستخدم تحت `## [Unreleased]` في [CHANGELOG.md](CHANGELOG.md) لكل
-تغيير يلاحظه المستخدمون. علّم التغييرات الكاسرة بـ **Breaking:**.
 
 ## الإصدار
 
 1. ارفع `__version__` في `WolfTg/__init__.py` (Semantic Versioning). يطبع `make version`
    (`uv run --no-project --with hatchling hatchling version`) الإصدار الذي سيستخدمه البناء.
-2. في [CHANGELOG.md](CHANGELOG.md)، انقل مدخلات `Unreleased` إلى قسم جديد
-   `## [X.Y.Z] - YYYY-MM-DD` وحدّث الروابط في آخر الملف.
-3. أنشئ الـ commit، ثم ادفع tag باسم `vX.Y.Z`. يبني الـ CI الحزمة بـ `uv build`، وينشرها على PyPI
-   (trusted publishing)، وينشئ GitHub release يشير إلى `CHANGELOG.md` عند ذلك الـ tag.
+2. أنشئ الـ commit، ثم ادفع tag باسم `vX.Y.Z`. يبني الـ CI الحزمة بـ `uv build`، وينشرها على PyPI
+   (trusted publishing)، وينشئ GitHub release بملاحظات يولّدها GitHub.

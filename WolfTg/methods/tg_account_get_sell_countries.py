@@ -3,7 +3,6 @@
 
 from typing import Literal
 from pydantic import Field
-from pytrove.typings import Number
 from ..methods.base import ApiMethod, ApiObject
 
 
@@ -13,7 +12,7 @@ class TgAccountGetSellCountriesResult(ApiObject):
     total: int
     """Number of countries that match the request, before `offset` and `limit`."""
 
-    sections: dict[Literal["active", "spam", "frozen"], dict[str, Number]]
+    sections: dict[Literal["active", "spam", "frozen"], dict[str, int | float]]
     """Quality tiers mapped to their countries: upper-case country codes mapped to the selling price."""
 
 

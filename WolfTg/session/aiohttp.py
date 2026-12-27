@@ -22,14 +22,13 @@ import asyncio
 
 if TYPE_CHECKING:
     from aiohttp import ClientHandlerType, ClientRequest, ClientResponse
-    from pytrove.typings import Number
     from .session import RequestData
 
 
 class _ConnectorInit(TypedDict):
     limit: int
     limit_per_host: int
-    ttl_dns_cache: Number | None
+    ttl_dns_cache: float | None
     loop: asyncio.AbstractEventLoop | None
 
 
@@ -52,7 +51,7 @@ class AiohttpSession(Session):
         *,
         limit: int = 100,
         limit_per_host: int = 0,
-        ttl_dns_cache: Number | None = 3600,
+        ttl_dns_cache: float | None = 3600,
         loop: asyncio.AbstractEventLoop | None = None,
     ) -> None:
         """Store the `TCPConnector` options."""
@@ -65,7 +64,7 @@ class AiohttpSession(Session):
         }
 
     async def make_request(
-        self, request_data: RequestData, *, timeout: Number | None
+        self, request_data: RequestData, *, timeout: float | None
     ) -> tuple[int, str]:
         """Send `request_data` and return the status code and body text.
 
@@ -103,7 +102,7 @@ class AiohttpSession(Session):
         """Create the `ClientSession` if it is not open yet."""
         if self._session is None or self._session.closed:
             self._session = ClientSession(
-                # aiohttp types ttl_dns_cache as `int`, but a float (our `Number`) works the same.
+                # aiohttp types ttl_dns_cache as `int`, but a float works the same.
                 connector=TCPConnector(**self._connector_init),  # ty: ignore[invalid-argument-type]
                 raise_for_status=False,
                 middlewares=(_send_once,),
