@@ -20,7 +20,7 @@ Python SDK الرسمي لـ **WolfTg API**.
 
 ## المتطلبات
 
-* Python 3.10 أو أحدث
+* Python 3.11 أو أحدث
 
 ## التثبيت
 
@@ -34,7 +34,7 @@ pip install WolfTg
 pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall
 ```
 ### 🔹 بدون التبعيات
-ثبّت التبعيات بنفسك أولًا: `pydantic` و `aiohttp[speedups]` و `typing-extensions` على Python 3.10.
+ثبّت التبعيات بنفسك أولًا: `pydantic` و `aiohttp[speedups]`.
 ```bash
 pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall --no-deps
 ```

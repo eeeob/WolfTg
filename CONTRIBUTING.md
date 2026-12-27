@@ -7,7 +7,7 @@ must pass, and the rules specific to this repository.
 
 ## Setup
 
-WolfTg uses [uv](https://docs.astral.sh/uv/). Python 3.10 or newer is required.
+WolfTg uses [uv](https://docs.astral.sh/uv/). Python 3.11 or newer is required.
 
 ```bash
 uv sync                             # or: make sync
@@ -29,8 +29,8 @@ next to it, for systems without `make`.
 | Types | `make typecheck` | `uv run --locked ty check` |
 | Tests | `make test` | `uv run --locked python -m pytest -q` |
 | All of the above | `make check` | |
-| Lowest dependencies | `make test-floor` | `uv run --python 3.10 --isolated --resolution lowest-direct --group test python -m pytest -q` |
-| Newest dependencies | `make test-ceil` | `uv run --python 3.14 --isolated --upgrade --group test python -m pytest -q` |
+| Lowest dependencies | `make test-floor` | `uv run --python 3.11 --isolated --resolution lowest-direct --group test python -m pytest -q` |
+| Newest dependencies | `make test-ceil` | `uv run --python 3.15 --isolated --upgrade --group test python -m pytest -q` |
 
 `ruff` and `ty` must report zero diagnostics.
 
@@ -71,7 +71,7 @@ do not edit it by hand. Commit the generator change and the regenerated files to
   transport (such as `AiohttpSession`) subclasses `Session` and implements `make_request`.
 - Import external names (dependencies, the standard library) from their own library; WolfTg does
   not re-export them.
-- Code must run on Python 3.10 (`ruff` targets `py310`).
+- Code must run on Python 3.11 (`ruff` targets `py311`).
 
 ## Releasing
 

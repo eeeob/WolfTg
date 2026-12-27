@@ -18,8 +18,6 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
-from pytrove import dedupe, to_pascal_case, to_snake_case
-
 import ast
 import json
 import keyword
@@ -84,9 +82,14 @@ def identifier(name: str) -> str:
     return name
 
 
-def screaming_to_pascal(name: str) -> str:
-    """Turn a SCREAMING_SNAKE error id into a PascalCase class name."""
+def to_pascal_case(name: str) -> str:
+    """Turn a snake_case field or a SCREAMING_SNAKE error id into a PascalCase name."""
     return identifier("".join(word.capitalize() for word in name.split("_")))
+
+
+def to_snake_case(name: str) -> str:
+    """Turn a PascalCase method name into a module name."""
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", name).lower()
 
 
 def docstring(text: str) -> str:
@@ -203,7 +206,7 @@ def compile_type(schema: dict, path: str, module: Module) -> str:
     if members := schema.get("anyOf"):
         # `None` last, as `X | None`
         members = sorted(members, key=lambda member: member.get("type") == "null")
-        return " | ".join(dedupe([compile_type(m, path, module) for m in members]))
+        return " | ".join(dict.fromkeys(compile_type(m, path, module) for m in members))
 
     kind = schema.get("type")
 
@@ -286,7 +289,7 @@ class ErrorSpec:
     @property
     def name(self) -> str:
         """The exception class raised for this error."""
-        return screaming_to_pascal(self.id) if self.id else self.base_name
+        return to_pascal_case(self.id) if self.id else self.base_name
 
 
 def read_errors(operation: dict, spec: dict) -> list[ErrorSpec]:

@@ -1,14 +1,13 @@
-"""AiohttpSession: options passed to aiohttp, timeout translation, and lifecycle.
+"""AiohttpSession: options passed to aiohttp, timeouts, and lifecycle.
 
 These exercise the real transport class (not the fake sessions used elsewhere),
-because the retry loop keys on the builtin TimeoutError and aiohttp raises its own.
+because the retry loop keys on the builtin TimeoutError and aiohttp raises subclasses of it.
 """
 
 from __future__ import annotations as _annotations
 
 import asyncio
-import sys
-from typing import Any, NoReturn, cast
+from typing import Any, NoReturn, Self, cast
 
 import aiohttp
 import pytest
@@ -17,11 +16,6 @@ from WolfTg import Client
 from WolfTg.errors import ConnectionFailedError
 from WolfTg.methods import UserGetBalance
 from WolfTg.session import AiohttpSession
-
-if sys.version_info >= (3, 11):
-    from typing import Self
-else:
-    from typing_extensions import Self
 
 BODY = '{"ok": true, "result": {"balances": {}, "total": 0}}'
 
@@ -148,17 +142,10 @@ async def test_aiohttp_timeout_reaches_aiohttp_as_client_timeout(
 # --- timeouts ------------------------------------------------------------
 
 
-_AIOHTTP_TIMEOUTS: list[Exception] = [aiohttp.ServerTimeoutError("t"), asyncio.TimeoutError("t")]
-# ConnectionTimeoutError only exists in aiohttp >= 3.10 (the floor is 3.9).
-if hasattr(aiohttp, "ConnectionTimeoutError"):
-    _AIOHTTP_TIMEOUTS.append(aiohttp.ConnectionTimeoutError("t"))
-
-
-@pytest.mark.parametrize("exc", _AIOHTTP_TIMEOUTS)
-async def test_aiohttp_timeouts_are_translated_to_builtin_timeout_error(exc: Exception) -> None:
-    """On Python < 3.11 asyncio.TimeoutError is not the builtin TimeoutError,
-    so aiohttp's timeouts must be translated to reach the session as one."""
-
+@pytest.mark.parametrize(
+    "exc", [aiohttp.ServerTimeoutError("t"), aiohttp.ConnectionTimeoutError("t"), TimeoutError("t")]
+)
+async def test_aiohttp_timeouts_name_the_method(exc: Exception) -> None:
     http = _RaisingClientSession(exc)
 
     class Fixed(AiohttpSession):
@@ -168,7 +155,7 @@ async def test_aiohttp_timeouts_are_translated_to_builtin_timeout_error(exc: Exc
     client = Client(api_key="K", session_factory=Fixed)
     await client.start()
 
-    with pytest.raises(TimeoutError):
+    with pytest.raises(TimeoutError, match="UserGetBalance"):
         await client(UserGetBalance())
 
 

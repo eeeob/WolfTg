@@ -2,19 +2,12 @@
 
 from __future__ import annotations as _annotations
 
-from typing import Any, ClassVar, TYPE_CHECKING
+from typing import Any, ClassVar, Never, TYPE_CHECKING
 
 from pydantic import ValidationError
 
 from ..methods import ApiObject
 from . import exceptions
-
-import sys
-
-if sys.version_info >= (3, 11):
-    from typing import Never
-else:
-    from typing_extensions import Never
 
 if TYPE_CHECKING:
     from ..methods import Response

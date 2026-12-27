@@ -3,15 +3,8 @@
 from __future__ import annotations as _annotations
 
 from abc import ABC, abstractmethod
-from typing import ClassVar, Generic, Any, TypeVar, TYPE_CHECKING
+from typing import ClassVar, Generic, Any, Self, TypeVar, TYPE_CHECKING
 from pydantic import BaseModel, ConfigDict, JsonValue, model_validator
-
-import sys
-
-if sys.version_info >= (3, 11):
-    from typing import Self
-else:
-    from typing_extensions import Self
 
 
 ApiType = TypeVar("ApiType")

@@ -9,8 +9,8 @@ RUN := $(UV) run --locked
 
 # The two ends of the supported range; keep in sync with `requires-python` and the
 # classifiers in `pyproject.toml`.
-PYTHON_FLOOR := 3.10
-PYTHON_CEIL := 3.14
+PYTHON_FLOOR := 3.11
+PYTHON_CEIL := 3.15
 
 .PHONY: help sync hooks format lint typecheck test test-floor test-ceil check regen build version clean
 

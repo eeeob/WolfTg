@@ -79,9 +79,6 @@ class AiohttpSession(Session):
 
         client_timeout = ClientTimeout(total=timeout)
 
-        # On Python < 3.11 asyncio.TimeoutError is its own class rather than an
-        # alias of the builtin, so aiohttp's timeouts would slip past the base
-        # session's `except TimeoutError` -- translate them.
         try:
             async with self._session.request(
                 request_data.method,
@@ -91,10 +88,6 @@ class AiohttpSession(Session):
                 timeout=client_timeout,
             ) as resp:
                 return resp.status, await resp.text()
-        except asyncio.TimeoutError as e:
-            if isinstance(e, TimeoutError):
-                raise
-            raise TimeoutError(str(e)) from e
         except ClientConnectorError as e:
             raise ConnectionFailedError(str(e)) from e
 

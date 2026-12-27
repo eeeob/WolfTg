@@ -18,7 +18,7 @@ WolfTg provides a simple and modern interface for interacting with the WolfTg AP
 
 ## Requirements
 
-* Python 3.10 or newer
+* Python 3.11 or newer
 
 ## Installation
 
@@ -32,7 +32,7 @@ For the latest updates directly from GitHub (not tied to a released version):
 pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall
 ```
 ### 🔹 Without Deps
-Install the dependencies yourself first: `pydantic`, `aiohttp[speedups]`, and `typing-extensions` on Python 3.10.
+Install the dependencies yourself first: `pydantic` and `aiohttp[speedups]`.
 ```bash
 pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall --no-deps
 ```

@@ -7,7 +7,7 @@
 
 ## تجهيز البيئة
 
-يستخدم WolfTg أداة [uv](https://docs.astral.sh/uv/). يلزم Python 3.10 أو أحدث.
+يستخدم WolfTg أداة [uv](https://docs.astral.sh/uv/). يلزم Python 3.11 أو أحدث.
 
 ```bash
 uv sync                             # or: make sync
@@ -29,8 +29,8 @@ uv run --locked pre-commit install  # or: make hooks (ruff and ty before each co
 | الأنواع | `make typecheck` | `uv run --locked ty check` |
 | الاختبارات | `make test` | `uv run --locked python -m pytest -q` |
 | كل ما سبق | `make check` | |
-| أقدم التبعيات | `make test-floor` | `uv run --python 3.10 --isolated --resolution lowest-direct --group test python -m pytest -q` |
-| أحدث التبعيات | `make test-ceil` | `uv run --python 3.14 --isolated --upgrade --group test python -m pytest -q` |
+| أقدم التبعيات | `make test-floor` | `uv run --python 3.11 --isolated --resolution lowest-direct --group test python -m pytest -q` |
+| أحدث التبعيات | `make test-ceil` | `uv run --python 3.15 --isolated --upgrade --group test python -m pytest -q` |
 
 يجب أن يخرج `ruff` و `ty` بلا أي تشخيص.
 
@@ -69,7 +69,7 @@ uv run python compiler/compiler.py                 # offline, from compiler/open
 - حلقة الـ retry موجودة في مكان واحد: `Session.__call__` في `WolfTg/session/session.py`. أي
   transport (مثل `AiohttpSession`) يرث `Session` وينفّذ `make_request`.
 - استورد الأسماء الخارجية (التبعيات والمكتبة القياسية) من مكتبتها مباشرة؛ WolfTg لا يعيد تصديرها.
-- يجب أن يعمل الكود على Python 3.10 (`ruff` يستهدف `py310`).
+- يجب أن يعمل الكود على Python 3.11 (`ruff` يستهدف `py311`).
 
 ## الإصدار
 

@@ -85,9 +85,17 @@ def test_api_text_stays_data_in_generated_code(message: str) -> None:
 @pytest.mark.parametrize("error_id", ["NONE", "BAD-ID", "1_FIRST"])
 def test_error_id_that_is_not_a_class_name_is_rejected(error_id: str) -> None:
     with pytest.raises(ValueError, match="valid Python name"):
-        GEN.screaming_to_pascal(error_id)
+        GEN.to_pascal_case(error_id)
 
 
 def test_unsupported_schema_is_rejected() -> None:
     with pytest.raises(ValueError, match="Unsupported schema at ThingGet.result.x"):
         GEN.build(_spec(result={"x": {"$ref": "#/components/schemas/X"}}))
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [("UserGetBalance", "user_get_balance"), ("GetURLInfo", "get_url_info")],
+)
+def test_module_name_of_a_method(name: str, expected: str) -> None:
+    assert GEN.to_snake_case(name) == expected

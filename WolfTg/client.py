@@ -3,21 +3,14 @@
 from __future__ import annotations as _annotations
 
 from types import EllipsisType
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 from .session import AiohttpSession, RequestData, Session
-
-import sys
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from .methods import ApiMethod, ApiType
-
-if sys.version_info >= (3, 11):
-    from typing import Self
-else:
-    from typing_extensions import Self
 
 
 API_KEY_HEADER = "X-API-Key"
