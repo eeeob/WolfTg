@@ -2,8 +2,9 @@
 
 from __future__ import annotations as _annotations
 
+from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from pydantic import ValidationError
 from http import HTTPStatus
@@ -37,15 +38,18 @@ RETRYABLE_ERROR_IDS = frozenset((InternalServerError.ID, ApiUnavailable.ID))
 class RequestData:
     """HTTP request ready to be sent by a session."""
 
-    method: Literal["GET", "POST"]
+    method: str
     # Kept out of repr: headers hold the API key, and the body may hold a password or code
     headers: dict[str, str] = field(repr=False)
     url: str
     json_data: dict[str, Any] | None = field(default=None, repr=False)
 
 
-class Session:
-    """Base for transports: subclasses implement `make_request`, `start` and `stop`."""
+class Session(ABC):
+    """Base for transports: subclasses must implement `make_request`.
+
+    Override `start` and `stop` as well if the transport holds resources.
+    """
 
     async def __call__(
         self,
@@ -167,6 +171,7 @@ class Session:
 
         ApiError.raise_it(status_code, response, method_name)
 
+    @abstractmethod
     async def make_request(
         self, request_data: RequestData, *, timeout: Number | None
     ) -> tuple[int, str]:
@@ -174,12 +179,11 @@ class Session:
 
         `timeout` is in seconds; None waits with no limit.
         """
-        raise NotImplementedError
 
-    async def start(self) -> None:
+    async def start(self) -> None:  # noqa: B027 -- optional hook, not every transport needs it
         """Open transport resources (no-op by default)."""
 
-    async def stop(self) -> None:
+    async def stop(self) -> None:  # noqa: B027 -- optional hook, not every transport needs it
         """Release transport resources (no-op by default)."""
 
 

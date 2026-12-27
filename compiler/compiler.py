@@ -373,10 +373,6 @@ def build_method(path: str, verb: str, operation: dict, errors: list[ErrorSpec])
     name = identifier(operation["operationId"])
     result_name = f"{name}Result"
 
-    if verb not in ("get", "post"):
-        msg = f"Unsupported HTTP method for {name}: {verb}"
-        raise ValueError(msg)
-
     if operation.get("parameters"):
         msg = f"{name} takes URL parameters; only a JSON body is supported"
         raise ValueError(msg)

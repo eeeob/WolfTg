@@ -3,7 +3,7 @@
 from __future__ import annotations as _annotations
 
 from types import EllipsisType
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from .session import AiohttpSession, RequestData, Session
 
@@ -11,7 +11,6 @@ import sys
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from typing import Literal
 
     from pytrove.typings import Number
     from .methods import ApiMethod, ApiType
@@ -128,7 +127,7 @@ class Client:
 
     def _build_request(self, method: ApiMethod) -> RequestData:
         return RequestData(
-            method=cast("Literal['GET', 'POST']", method.__request_method__),
+            method=method.__request_method__,
             headers={API_KEY_HEADER: self.api_key},
             url=f"{self.base_url.rstrip('/')}/{method.__request_path__}",
             json_data=method.model_dump(),
