@@ -32,7 +32,7 @@ For the latest updates directly from GitHub (not tied to a released version):
 pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall
 ```
 ### 🔹 Without Deps
-Install the dependencies yourself first: `pydantic`, `aiohttp[speedups]`, `pytrove[country,phone]`, and `typing-extensions` on Python 3.10.
+Install the dependencies yourself first: `pydantic`, `aiohttp[speedups]`, `pytrove`, and `typing-extensions` on Python 3.10.
 ```bash
 pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall --no-deps
 ```
@@ -46,12 +46,12 @@ pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall --no-deps
 import asyncio
 
 from WolfTg import Client
-from WolfTg.methods import GetBalance
+from WolfTg.methods import UserGetBalance
 
 
 async def main():
     async with Client(api_key="YOUR_API_KEY") as client:
-        result = await client(GetBalance())
+        result = await client(UserGetBalance())
         print(result)
 
 
@@ -66,12 +66,12 @@ The client is async-only. From synchronous code, run the calls inside `asyncio.r
 import asyncio
 
 from WolfTg import Client
-from WolfTg.methods import GetBalance
+from WolfTg.methods import UserGetBalance
 
 
 async def get_balance():
     async with Client(api_key="YOUR_API_KEY") as client:
-        return await client(GetBalance())
+        return await client(UserGetBalance())
 
 
 result = asyncio.run(get_balance())
@@ -79,55 +79,60 @@ result = asyncio.run(get_balance())
 
 ## Configuration
 
-Session defaults go in `session_kwargs`; `timeout`, `retries` and `sleep_threshold` can also be
-set per call:
+`timeout`, `retries`, `sleep_threshold` and `retry_delay` are set on the client, and can be
+overridden per call. `session_factory` takes the session class; to set the options of the
+session itself, wrap it in `functools.partial`:
 
 ```python
+from functools import partial
+
+from WolfTg import Client
+from WolfTg.session import AiohttpSession
+
 client = Client(
     api_key="YOUR_API_KEY",
-    session_kwargs={
-        "timeout": 30,  # seconds per request (default 60)
-        "retries": 3,  # attempts on a short rate limit (default 1)
-        "sleep_threshold": 60,  # longest rate-limit wait to sleep through (default 60)
-        "limit": 50,  # aiohttp connection pool size (default 100)
-    },
+    timeout=30,  # seconds per attempt (default 60); None waits with no limit
+    retries=3,  # attempts per request in total (default 1: never retry)
+    sleep_threshold=60,  # longest rate-limit wait to sleep through (default 60)
+    retry_delay=5,  # seconds to wait after a server or connection error (default 5)
+    # aiohttp connection pool size (default 100)
+    session_factory=partial(AiohttpSession, limit=50),
 )
 
-result = await client(GetBalance(), timeout=10)  # overrides the session default
+result = await client(UserGetBalance(), timeout=10)  # overrides the client
 ```
 
-`retries` only applies to rate limits (HTTP 420). A request that times out is never sent again,
-because the server may already have run it.
+With `retries` above 1, only these failures are retried:
 
-A different transport can be plugged in with `session_factory=`: a subclass of
-`WolfTg.session.Session` that implements `make_request`.
+| Failure | Wait before the next attempt |
+|---|---|
+| `TooManyRequests` | what the API asks for; raised at once if above `sleep_threshold` |
+| `INTERNAL_SERVER_ERROR`, `API_UNAVAILABLE` | `retry_delay` |
+| `ConnectionFailedError` (the connection never opened) | `retry_delay` |
+
+Anything else is raised at once. A timeout, a dropped connection or an unknown error (a proxy's
+502 page, say) is never sent again, because the server may already have run the request.
+
+A different transport can be plugged in the same way: a subclass of `WolfTg.session.Session` that
+implements `make_request`.
 
 ## Errors
 
-Every API error is a subclass of `WolfTg.errors.ApiError`, named after its `error_id`:
+Every API error is a subclass of `WolfTg.errors.ApiError`, named after its error id. The values the API sends
+with it are in `parameters`, typed per error:
 
 ```python
-from WolfTg.enums import AccountSection
-from WolfTg.errors import ApiError, InsufficientBalance
-from WolfTg.methods import BuyAccount
+from WolfTg.errors import ApiError, InsufficientBalance, TooManyRequests
+from WolfTg.methods import TgAccountBuy
 
 try:
-    await client(BuyAccount(country_code="us", section=AccountSection.ACTIVE))
+    await client(TgAccountBuy(region_code="us", section="active"))
 except InsufficientBalance:
     ...
+except TooManyRequests as e:
+    print(e.parameters.retry_after)
 except ApiError as e:
-    print(e)
-```
-
-Handlers can also be registered on the client. They run, and then the exception is raised
-again:
-
-```python
-async def log_error(error, client, method):
-    print(type(method).__name__, error)
-
-
-client = Client(api_key="YOUR_API_KEY", error_handlers={ApiError: log_error})
+    print(e.error_id, e.message)
 ```
 
 ## Documentation

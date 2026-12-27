@@ -38,25 +38,24 @@ next to it, for systems without `make`.
 
 These files are generated from the WolfTg API and must never be edited by hand:
 
-- `WolfTg/methods/`, `WolfTg/types/`, `WolfTg/enums/` (except `base.py`)
-- `WolfTg/errors/exceptions/`
+- `WolfTg/methods/` (except `base.py`): each API method with its result
+- `WolfTg/errors/exceptions.py`
 
 They start with `# This file is auto-generated`. To change them, change the generator in
 `compiler/` and regenerate:
 
 ```bash
-uv run python compiler/compiler.py           # fetch the live API schema and errors, then generate
-uv run python compiler/schema/compiler.py    # offline, from compiler/schema/source.json
-uv run python compiler/errors/compiler.py    # offline, from compiler/errors/source.json
+uv run python compiler/compiler.py <openapi-url>   # fetch the API schema, save it, then generate
+uv run python compiler/compiler.py                 # offline, from compiler/openapi.json
 ```
 
-`make regen` runs the two offline generators. `compiler/*/source.json` is fetched from the API;
+`make regen` runs the offline form. `compiler/openapi.json` is fetched from the API;
 do not edit it by hand. Commit the generator change and the regenerated files together.
 
 ## Tests
 
 - `tests/` mirrors the library in folders (`client/`, `session/`, `errors/`, `methods/`,
-  `models/`, `enums/`, `typings/`, `compiler/`, `package/`). There is no `__init__.py`: pytest
+  `compiler/`, `package/`). There is no `__init__.py`: pytest
   runs with `--import-mode=importlib`, so test file names may repeat across folders.
 - The fake session and canned bodies (`FakeSession`, `OK_BODY`, `ERR_BODY`,
   `rate_limited_body`) live in `tests/support.py`; import them with `from support import ...`.

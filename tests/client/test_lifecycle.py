@@ -2,12 +2,14 @@
 
 from __future__ import annotations as _annotations
 
-from typing import TYPE_CHECKING, Any
+from functools import partial
+from typing import TYPE_CHECKING
 
 import pytest
 
 from WolfTg import Client
-from WolfTg.methods import GetBalance
+from WolfTg.methods import UserGetBalance
+from WolfTg.session import AiohttpSession
 
 from support import FakeSession
 
@@ -37,14 +39,14 @@ async def test_client_can_be_restarted_after_stop(session_factory: SessionFactor
     await client.stop()
     await client.start()
     try:
-        assert (await client(GetBalance())).total == 1.0
+        assert (await client(UserGetBalance())).total == 1.0
     finally:
         await client.stop()
 
 
 async def test_context_manager_starts_and_stops(session_factory: SessionFactory) -> None:
     async with Client(api_key="K", session_factory=session_factory()) as client:
-        result = await client(GetBalance())
+        result = await client(UserGetBalance())
 
     assert result.total == 1.0
 
@@ -52,26 +54,15 @@ async def test_context_manager_starts_and_stops(session_factory: SessionFactory)
 # --- constructor plumbing ------------------------------------------------
 
 
-def test_session_kwargs_reach_the_session(session_factory: SessionFactory) -> None:
-    client = Client(
-        api_key="K", session_factory=session_factory(), session_kwargs={"retries": 5, "timeout": 7}
-    )
-
-    assert client.session.retries == 5
-    assert client.session.timeout == 7
+def test_session_class_is_built_with_no_arguments() -> None:
+    assert isinstance(Client(api_key="K").session, AiohttpSession)
 
 
-def test_session_args_reach_the_session() -> None:
-    seen: dict[str, tuple[Any, ...]] = {}
+def test_partial_sets_the_options_of_the_session() -> None:
+    client = Client(api_key="K", session_factory=partial(AiohttpSession, limit=4))
 
-    class Recording(FakeSession):
-        def __init__(self, client: Client, *args: Any, **kw: Any) -> None:
-            seen["args"] = args
-            super().__init__(client, **kw)
-
-    Client(api_key="K", session_factory=Recording, session_args=("positional",))
-
-    assert seen["args"] == ("positional",)
+    assert isinstance(client.session, AiohttpSession)
+    assert client.session._connector_init["limit"] == 4
 
 
 def test_api_key_is_read_only(session_factory: SessionFactory) -> None:
@@ -83,9 +74,16 @@ def test_api_key_is_read_only(session_factory: SessionFactory) -> None:
         client.api_key = "other"  # ty: ignore[invalid-assignment]  # the test asserts this fails
 
 
-async def test_api_key_is_sent_as_auth_header(session_factory: SessionFactory) -> None:
-    client = Client(api_key="SECRET", session_factory=session_factory())
-    await client(GetBalance())
+@pytest.mark.parametrize("base_url", ["https://example.test/api", "https://example.test/api/"])
+async def test_request_carries_the_url_verb_key_and_body(
+    session_factory: SessionFactory, base_url: str
+) -> None:
+    client = Client(api_key="SECRET", session_factory=session_factory(), base_url=base_url)
+    await client(UserGetBalance())
 
     assert isinstance(client.session, FakeSession)
-    assert client.session.last_request.headers == {"X-API-Key": "SECRET"}
+    request = client.session.last_request
+    assert request.url == "https://example.test/api/User/GetBalance"
+    assert request.method == "GET"
+    assert request.headers == {"X-API-Key": "SECRET"}
+    assert request.json_data == {}

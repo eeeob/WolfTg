@@ -2,18 +2,28 @@
 
 from __future__ import annotations as _annotations
 
-from typing import TYPE_CHECKING, Any, TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
-from aiohttp import ClientSession, TCPConnector, ClientTimeout
+from aiohttp import (
+    ClientConnectionError,
+    ClientConnectorError,
+    ClientOSError,
+    ClientSession,
+    ClientTimeout,
+    ServerDisconnectedError,
+    TCPConnector,
+)
 
+from ..errors import ConnectionFailedError
 from .session import Session
 
 
 import asyncio
 
 if TYPE_CHECKING:
+    from aiohttp import ClientHandlerType, ClientRequest, ClientResponse
     from pytrove.typings import Number
-    from ..models import RequestData
+    from .session import RequestData
 
 
 class _ConnectorInit(TypedDict):
@@ -23,21 +33,29 @@ class _ConnectorInit(TypedDict):
     loop: asyncio.AbstractEventLoop | None
 
 
+async def _send_once(request: ClientRequest, handler: ClientHandlerType) -> ClientResponse:
+    """Middleware that stops aiohttp from sending a request again when its connection drops."""
+    # aiohttp resends a GET by itself on these two errors only, and buying is a GET here
+    try:
+        return await handler(request)
+    except ClientConnectorError:
+        raise  # never opened; make_request turns it into ConnectionFailedError
+    except (ClientOSError, ServerDisconnectedError) as e:
+        raise ClientConnectionError(str(e)) from e
+
+
 class AiohttpSession(Session):
     """Async session that sends requests through a pooled `aiohttp.ClientSession`."""
 
     def __init__(
         self,
-        *args: Any,
+        *,
         limit: int = 100,
         limit_per_host: int = 0,
         ttl_dns_cache: Number | None = 3600,
         loop: asyncio.AbstractEventLoop | None = None,
-        **kw: Any,
     ) -> None:
-        """Store the `TCPConnector` options; `args`/`kw` go to `Session`."""
-        super().__init__(*args, **kw)
-
+        """Store the `TCPConnector` options."""
         self._session: ClientSession | None = None
         self._connector_init: _ConnectorInit = {
             "limit": limit,
@@ -46,18 +64,21 @@ class AiohttpSession(Session):
             "loop": loop,
         }
 
-    async def make_request(self, request_data: RequestData, *, timeout: Number) -> tuple[int, str]:
+    async def make_request(
+        self, request_data: RequestData, *, timeout: Number | None
+    ) -> tuple[int, str]:
         """Send `request_data` and return the status code and body text.
 
         Raises:
             RuntimeError: `start()` has not been called.
             TimeoutError: The request timed out.
+            ConnectionFailedError: The connection could not be opened.
         """
         if self._session is None or self._session.closed:
             msg = "Session is not started. Call start() first."
             raise RuntimeError(msg)
 
-        client_timeout = ClientTimeout(total=float(timeout))
+        client_timeout = ClientTimeout(total=timeout)
 
         # On Python < 3.11 asyncio.TimeoutError is its own class rather than an
         # alias of the builtin, so aiohttp's timeouts would slip past the base
@@ -75,6 +96,8 @@ class AiohttpSession(Session):
             if isinstance(e, TimeoutError):
                 raise
             raise TimeoutError(str(e)) from e
+        except ClientConnectorError as e:
+            raise ConnectionFailedError(str(e)) from e
 
     async def start(self) -> None:
         """Create the `ClientSession` if it is not open yet."""
@@ -83,6 +106,7 @@ class AiohttpSession(Session):
                 # aiohttp types ttl_dns_cache as `int`, but a float (our `Number`) works the same.
                 connector=TCPConnector(**self._connector_init),  # ty: ignore[invalid-argument-type]
                 raise_for_status=False,
+                middlewares=(_send_once,),
             )
 
     async def stop(self) -> None:

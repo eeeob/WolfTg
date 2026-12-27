@@ -1,25 +1,20 @@
-"""`Client`: the asyncio entry point to the WolfTg API, plus error-handler types."""
+"""`Client`: the asyncio entry point to the WolfTg API."""
 
 from __future__ import annotations as _annotations
 
-from weakref import WeakValueDictionary
+from types import EllipsisType
+from typing import TYPE_CHECKING, cast
 
-from typing import TYPE_CHECKING, Any, TypeAlias
-
-from pytrove import maybe_awaitable, validation
-from pytrove.typings import MaybeCoroutineCallable
-
-from .methods import ApiMethod
-from .models import ApiConfig, api_config
-from .session import AiohttpSession, Session
+from .session import AiohttpSession, RequestData, Session
 
 import sys
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable
+    from typing import Literal
 
     from pytrove.typings import Number
-    from .types import ApiType
+    from .methods import ApiMethod, ApiType
 
 if sys.version_info >= (3, 11):
     from typing import Self
@@ -27,11 +22,7 @@ else:
     from typing_extensions import Self
 
 
-ErrorHandler: TypeAlias = MaybeCoroutineCallable[[Exception, "Client", "ApiMethod"], Any]
-NormalizedErrorHandlers: TypeAlias = dict[
-    type[Exception], dict[type[ApiMethod] | None, ErrorHandler]
-]
-ErrorHandlersArg: TypeAlias = dict[type[Exception], ErrorHandler] | NormalizedErrorHandlers
+API_KEY_HEADER = "X-API-Key"
 
 
 class Client:
@@ -44,84 +35,74 @@ class Client:
     def __init__(
         self,
         api_key: str,
-        config: ApiConfig = api_config,
-        session_factory: Callable[..., Session] = AiohttpSession,
-        session_args: tuple[Any, ...] | None = None,
-        session_kwargs: dict[str, Any] | None = None,
-        context: dict[str, Any] | None = None,
-        error_handlers: ErrorHandlersArg | None = None,
+        session_factory: Callable[[], Session] = AiohttpSession,
+        *,
+        base_url: str = "https://wolf-tg.com/api",
+        retries: int = 1,
+        timeout: Number | None = 60,
+        sleep_threshold: Number = 60,
+        retry_delay: Number = 5,
     ) -> None:
         """Create the client and its session.
 
         Args:
             api_key: The WolfTg API key.
-            config: API base URL and request settings.
-            session_factory: Builds the session; called as
-                `session_factory(client, *session_args, **session_kwargs)`.
-            session_args: Extra positional arguments for `session_factory`.
-            session_kwargs: Extra keyword arguments for `session_factory`.
-            context: Default values merged into every method sent by this client.
-            error_handlers: Handlers keyed by exception type (see `add_error_handler`).
+            session_factory: The session class. To set its own options, wrap it in
+                `functools.partial`: `partial(AiohttpSession, limit=50)`.
+            base_url: Address of the API, without the path of a method.
+            retries: Attempts per request in total, shared by every error that is retried;
+                the default of 1 never retries.
+            timeout: Seconds one attempt may take. None waits with no limit, so a request the
+                server never answers never ends.
+            sleep_threshold: Longest rate-limit wait to sleep through; a longer one
+                raises `TooManyRequests` at once.
+            retry_delay: Seconds to wait before retrying an internal or unavailable API error,
+                or a connection that could not be opened.
         """
-        self.config = config
-
-        # exception type -> method type -> handler. `None` as the method type
-        # means "any method" -- how a plain handler value is stored, and the
-        # same key `add_error_handler` falls back to when no `methods` is
-        # given. The constructor also accepts an already-nested dict directly.
-        self.error_handlers: NormalizedErrorHandlers = self._normalize_error_handlers(
-            error_handlers
-        )
+        self.base_url = base_url
+        self.retries = retries
+        self.timeout = timeout
+        self.sleep_threshold = sleep_threshold
+        self.retry_delay = retry_delay
 
         self.__api_key = api_key
-        self.__context: dict[str, Any] = dict(context or {})
 
-        # Methods this client already merged its context into, per client. Keyed by
-        # id() because ApiMethod is not hashable (no WeakSet); the weak value drops
-        # the entry when the method is collected, so a reused id() never matches.
-        self.__ctx_applied_ids: WeakValueDictionary[int, ApiMethod] = WeakValueDictionary()
-
-        # آخر خطوة: الـ session_factory يستلم عميلًا مكتمل الإعداد
-        self.session = session_factory(self, *(session_args or ()), **(session_kwargs or {}))
+        self.session = session_factory()
 
     async def __call__(
         self,
         method: ApiMethod[ApiType],
         retries: int | None = None,
-        timeout: Number | None = None,
+        timeout: Number | None | EllipsisType = ...,
         sleep_threshold: Number | None = None,
-        error_handlers: ErrorHandlersArg | None = None,
+        retry_delay: Number | None = None,
     ) -> ApiType:
         """Send `method` and return its result.
 
-        Per-call `retries`, `timeout` and `sleep_threshold` override the session
-        defaults. On failure, the matching error handler (from `error_handlers`
-        first, then the client's own) runs and the exception is re-raised.
+        Per-call `retries`, `timeout`, `sleep_threshold` and `retry_delay` override the
+        client's own; `timeout=None` waits with no limit.
 
         Returns:
             The method's result, typed by its `__returning__` model.
 
         Raises:
-            ApiError: The API returned an error; the subclass matches its `error_id`.
+            ApiError: The API returned an error; the subclass matches its error id.
             TooManyRequests: Still rate limited after `retries` attempts, or asked to wait
                 longer than `sleep_threshold`.
             TimeoutError: The request timed out; it is not sent again.
+            ConnectionFailedError: The connection could not be opened.
             ValueError: `retries` is less than 1.
             RuntimeError: The session was not started (use `async with Client(...)`).
         """
-        self._apply_context(method)
-
-        try:
-            return await self.session(
-                method, retries=retries, timeout=timeout, sleep_threshold=sleep_threshold
-            )
-        except Exception as e:
-            handler = self.get_error_handler(
-                e, method, extra=self._normalize_error_handlers(error_handlers)
-            )
-            if handler is not None:
-                await maybe_awaitable(handler, e, self, method, return_exc=True)
-            raise
+        return await self.session(
+            method,
+            self._build_request(method),
+            retries=self.retries if retries is None else retries,
+            # None means no limit, so `...` stands for "not given" here
+            timeout=self.timeout if isinstance(timeout, EllipsisType) else timeout,
+            sleep_threshold=self.sleep_threshold if sleep_threshold is None else sleep_threshold,
+            retry_delay=self.retry_delay if retry_delay is None else retry_delay,
+        )
 
     async def __aenter__(self) -> Self:
         """Start the session and return the client."""
@@ -145,110 +126,13 @@ class Client:
         """The API key sent with every request."""
         return self.__api_key
 
-    @property
-    def context(self) -> dict[str, Any]:
-        """Default values merged into every method sent by this client."""
-        return self.__context
-
-    @staticmethod
-    def _normalize_error_handlers(
-        error_handlers: ErrorHandlersArg | None,
-    ) -> NormalizedErrorHandlers:
-        """Normalize either accepted shape into method-type -> handler buckets.
-
-        Accepts a plain `{exc_type: handler}` mapping (applies to every
-        method) or an already-nested `{exc_type: {method_type: handler}}`
-        mapping, and normalizes both into the latter shape.
-        """
-        return {
-            exc_type: (
-                dict(value)
-                if isinstance(value, dict)
-                else {None: value}
-                if callable(value)
-                else validation(
-                    False,
-                    TypeError(
-                        "error_handlers values must be callables or dictionaries of method types to callables"
-                    ),
-                )
-            )
-            for exc_type, value in (error_handlers or {}).items()
-        }
-
-    def add_error_handler(
-        self,
-        exc_type: type[Exception],
-        handler: ErrorHandler,
-        methods: Iterable[type[ApiMethod]] | None = None,
-    ) -> None:
-        """Register a handler for `exc_type`.
-
-        With `methods` omitted, the handler applies to every `ApiMethod`.
-        With `methods` given, it only applies when the failing call used one
-        of those method types -- a call with a different method type falls
-        through to a method-less handler registered for the same (or a
-        parent) exception type, if any.
-        """
-        bucket = self.error_handlers.setdefault(exc_type, {})
-
-        if methods is None:
-            bucket[None] = handler
-            return
-
-        for method_type in methods:
-            bucket[method_type] = handler
-
-    def get_error_handler(
-        self,
-        error: Exception,
-        method: ApiMethod | type[ApiMethod] | None = None,
-        extra: NormalizedErrorHandlers | None = None,
-    ) -> ErrorHandler | None:
-        """Resolve the handler for `error` (optionally scoped to `method`).
-
-        `extra` is consulted before `self.error_handlers` at each exception
-        class in the MRO -- it's how a single call's one-off handlers take
-        priority over the client's own, without replacing them outright.
-        """
-        if not self.error_handlers and not extra:
-            return None
-
-        method_type = (
-            method if isinstance(method, type) else type(method) if method is not None else None
+    def _build_request(self, method: ApiMethod) -> RequestData:
+        return RequestData(
+            method=cast("Literal['GET', 'POST']", method.__request_method__),
+            headers={API_KEY_HEADER: self.api_key},
+            url=f"{self.base_url.rstrip('/')}/{method.__request_path__}",
+            json_data=method.model_dump(),
         )
 
-        for cls in type(error).__mro__:
-            for handlers in (extra, self.error_handlers):
-                if not handlers:
-                    continue
 
-                bucket = handlers.get(cls)
-                if bucket is None:
-                    continue
-
-                if method_type is not None and (handler := bucket.get(method_type)) is not None:
-                    return handler
-
-                if (handler := bucket.get(None)) is not None:
-                    return handler
-
-        return None
-
-    def _apply_context(self, method: ApiMethod) -> ApiMethod:
-        if not self.context:
-            return method
-
-        if (key := id(method)) not in self.__ctx_applied_ids:
-            self.__ctx_applied_ids[key] = method
-            method._merge_client_ctx(self.context)
-
-        return method
-
-
-__all__ = (
-    "Client",
-    "ErrorHandler",
-    "ErrorHandlersArg",
-    "NormalizedErrorHandlers",
-)
+__all__ = ("Client",)

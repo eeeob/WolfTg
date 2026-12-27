@@ -1,15 +1,24 @@
-"""ApiMethod serialization: what model_dump hands to the request body."""
+"""ApiMethod: what it accepts, and what model_dump hands to the request body."""
 
 from __future__ import annotations as _annotations
 
-from WolfTg.methods import BuySessions
+import pytest
+from pydantic import ValidationError
+
+from WolfTg.methods import TgAccountBuy, TgAccountBuySessions
 
 
-def test_enum_values_survive_model_dump() -> None:
-    dumped = BuySessions(
-        country_code="US", section="active", session_type="telethon", qty=2
+def test_values_are_sent_as_given() -> None:
+    """The API validates and normalizes them; the library does not repeat that."""
+    dumped = TgAccountBuySessions(
+        region_code="US", section="active", session_type="telethon", qty=2
     ).model_dump()
 
+    assert dumped["region_code"] == "US"
     assert dumped["section"] == "active"
     assert dumped["session_type"] == "telethon"
-    assert dumped["country_code"] == "us"
+
+
+def test_value_outside_the_literal_is_rejected() -> None:
+    with pytest.raises(ValidationError):
+        TgAccountBuy(region_code="US", section="not-a-section")  # ty: ignore[invalid-argument-type] -- the bad value is the test

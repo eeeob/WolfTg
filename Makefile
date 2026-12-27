@@ -25,7 +25,7 @@ help:
 	@echo "  test-floor    Run the tests on Python $(PYTHON_FLOOR) with the lowest allowed versions"
 	@echo "  test-ceil     Run the tests on Python $(PYTHON_CEIL) with the newest versions"
 	@echo "  check         lint, typecheck and test"
-	@echo "  regen         Regenerate methods/types/enums/errors offline from compiler/*/source.json"
+	@echo "  regen         Regenerate the methods and exceptions offline from compiler/openapi.json"
 	@echo "  build         Build the sdist and wheel into dist/"
 	@echo "  version       Print the version hatch reads from WolfTg/__init__.py"
 	@echo "  clean         Remove build artefacts and tool caches"
@@ -63,10 +63,9 @@ test-ceil:
 
 check: lint typecheck test
 
-# Offline generators only; `compiler/compiler.py` fetches the schema from the live API first.
+# Offline; `python compiler/compiler.py <url>` fetches the schema from the API first.
 regen:
-	$(UV) run --locked python compiler/schema/compiler.py
-	$(UV) run --locked python compiler/errors/compiler.py
+	$(RUN) python compiler/compiler.py
 
 build:
 	$(UV) build

@@ -1,0 +1,3820 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Wolf-TG",
+    "description": "# Requests\n\nEvery request sends the header `Content-Type: application/json`, even one without a body.\nThe fields of a request go in its JSON body, also when the method is `GET`.\n\n# Authentication\n\nEvery request sends your API key in the header `X-API-Key`. When it is refused, the response is `401` with a general error that does not say why.\n\n# Responses\n\nEvery response is a JSON object with `ok`:\n\n- `\"ok\": true`: the request succeeded, and the data is in `result`. An optional field of the result that has no value is left out.\n- `\"ok\": false`: the request failed, and the reason is in `error`.\n\n# Errors\n\n```json\n{\n  \"ok\": false,\n  \"error\": {\n    \"id\": \"TOO_MANY_REQUESTS\",\n    \"message\": \"Too many requests. Please try again after 30s.\",\n    \"parameters\": {\"retry_after\": 30}\n  }\n}\n```\n\n`message` is for people to read, and its text can change. Do not compare it in code: use `id`, `parameters` and the HTTP status.\n\n## Errors with an id\n\n`id` names exactly what happened and does not change, so decide by it. The values in `message` are also sent in `parameters`.\n\n## Errors without an id\n\nA general error has `\"id\": null`. Its `message` is different each time and tells the cause, such as the field that is not valid; the messages shown here are only examples. Decide by the HTTP status.\n\nOne status can carry both kinds: check `id` first, then the status.\n\n## Error parameters\n\n- `parameters` is left out when the error has no values.\n- A value that does not apply is left out too, never `null`. For example, `USER_BANNED` has no `ban_duration` when the ban is permanent.\n\n# Rate limits\n\nAbove the limit of an endpoint, the response is `429` with the error `TOO_MANY_REQUESTS`. Wait the seconds in the header `Retry-After`, or in `retry_after`, before the next request.\n",
+    "version": "1"
+  },
+  "servers": [
+    {
+      "url": "/api"
+    }
+  ],
+  "paths": {
+    "/TgAccount/Buy": {
+      "get": {
+        "tags": [
+          "TgAccount"
+        ],
+        "summary": "TgAccountBuy",
+        "description": "Buy a single Telegram account from the given country and quality tier.\n\nReserves an available account, charges the buyer's balance (after applying any\neligible discount) and returns the reserved phone number. The login code is not\ndelivered here — the buyer retrieves it separately via TgAccountGetLoginCode.\n\nOn any failure after reservation, the reservation is released and the charge refunded.",
+        "operationId": "TgAccountBuy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "region_code": {
+                    "type": "string",
+                    "description": "ISO 3166-1 alpha-2 country code. Case-insensitive on input, normalized to lowercase.",
+                    "examples": [
+                      "ye",
+                      "sa"
+                    ]
+                  },
+                  "section": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "spam",
+                      "frozen"
+                    ],
+                    "description": "Quality tier of the account to buy. Determines pricing and availability.",
+                    "examples": [
+                      "active"
+                    ]
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "region_code",
+                  "section"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true,
+                      "default": true
+                    },
+                    "result": {
+                      "properties": {
+                        "phone_number": {
+                          "type": "string",
+                          "description": "Telegram account phone number in international E.164 format, including the leading '+'.",
+                          "examples": [
+                            "+967771234567"
+                          ]
+                        },
+                        "price": {
+                          "anyOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "description": "Amount deducted from the buyer's balance for this account.",
+                          "examples": [
+                            1.5
+                          ]
+                        }
+                      },
+                      "type": "object",
+                      "required": [
+                        "phone_number",
+                        "price"
+                      ],
+                      "description": "A purchased account and the price charged for it."
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "result"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "BAD_REQUEST": {
+                    "$ref": "#/components/examples/BAD_REQUEST"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "UNAUTHORIZED": {
+                    "$ref": "#/components/examples/UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "API_KEY_PERMISSION_DENIED": {
+                    "$ref": "#/components/examples/API_KEY_PERMISSION_DENIED"
+                  },
+                  "USER_BANNED": {
+                    "$ref": "#/components/examples/USER_BANNED"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "INSUFFICIENT_BALANCE": {
+                    "$ref": "#/components/examples/INSUFFICIENT_BALANCE"
+                  },
+                  "TG_ACCOUNT_OUT_OF_STOCK": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_OUT_OF_STOCK"
+                  },
+                  "TG_ACCOUNT_SECTION_CLOSED": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_SECTION_CLOSED"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TOO_MANY_REQUESTS": {
+                    "$ref": "#/components/examples/TOO_MANY_REQUESTS"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "INTERNAL_SERVER_ERROR": {
+                    "$ref": "#/components/examples/INTERNAL_SERVER_ERROR"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "API_UNAVAILABLE": {
+                    "$ref": "#/components/examples/API_UNAVAILABLE"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/TgAccount/GetLoginCode": {
+      "get": {
+        "tags": [
+          "TgAccount"
+        ],
+        "summary": "TgAccountGetLoginCode",
+        "description": "Retrieve the Telegram login code and two-step password for a purchased account.\n\nOnly the buyer who reserved the account may call this, and only while it is still\nreserved. Every call is counted, with no limit. Only a code Telegram sent after the account\nwas reserved is returned; until it arrives the call fails with TG_ACCOUNT_LOGIN_CODE_NOT_FOUND.\nOn success the account session is logged out and handed over to the buyer.",
+        "operationId": "TgAccountGetLoginCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "phone_number": {
+                    "type": "string",
+                    "description": "Telegram account phone number in international E.164 format, including the leading '+'.",
+                    "examples": [
+                      "+967771234567"
+                    ]
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "phone_number"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true,
+                      "default": true
+                    },
+                    "result": {
+                      "properties": {
+                        "phone_number": {
+                          "type": "string",
+                          "description": "Telegram account phone number in international E.164 format, including the leading '+'.",
+                          "examples": [
+                            "+967771234567"
+                          ]
+                        },
+                        "code": {
+                          "type": "integer",
+                          "description": "Telegram login code retrieved from the purchased account.",
+                          "examples": [
+                            12345
+                          ]
+                        },
+                        "password": {
+                          "type": "string",
+                          "description": "Two-step verification password set on the purchased account.",
+                          "examples": [
+                            "my-2fa-password"
+                          ]
+                        }
+                      },
+                      "type": "object",
+                      "required": [
+                        "phone_number",
+                        "code",
+                        "password"
+                      ],
+                      "description": "Login code and two-step verification password of a purchased account."
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "result"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "BAD_REQUEST": {
+                    "$ref": "#/components/examples/BAD_REQUEST"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "UNAUTHORIZED": {
+                    "$ref": "#/components/examples/UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TG_ACCOUNT_LOGIN_CODE_NOT_FOUND": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_LOGIN_CODE_NOT_FOUND"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TG_ACCOUNT_FLOOD_WAIT": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_FLOOD_WAIT"
+                  },
+                  "TG_ACCOUNT_STATUS_INVALID": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_STATUS_INVALID"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TOO_MANY_REQUESTS": {
+                    "$ref": "#/components/examples/TOO_MANY_REQUESTS"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "INTERNAL_SERVER_ERROR": {
+                    "$ref": "#/components/examples/INTERNAL_SERVER_ERROR"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "API_UNAVAILABLE": {
+                    "$ref": "#/components/examples/API_UNAVAILABLE"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/TgAccount/BuySessions": {
+      "get": {
+        "tags": [
+          "TgAccount"
+        ],
+        "summary": "TgAccountBuySessions",
+        "description": "Place a bulk order for ready-made Telegram session files.\n\nReserves up to `qty` accounts from the given country and quality tier, charges the\nbuyer's balance and queues the order for background processing. Returns immediately\nwith the order record; delivery progress is polled via TgAccountGetBuySessionsOrder.\n\nWhen `force_full` is set, the order is rejected unless the full quantity is available.\nOn any failure before the order is queued, reservations are released and the charge\nrefunded.",
+        "operationId": "TgAccountBuySessions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "region_code": {
+                    "type": "string",
+                    "description": "ISO 3166-1 alpha-2 country code. Case-insensitive on input, normalized to lowercase.",
+                    "examples": [
+                      "ye",
+                      "sa"
+                    ]
+                  },
+                  "section": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "spam",
+                      "frozen"
+                    ],
+                    "description": "Quality tier of the sessions to buy. Determines pricing and availability.",
+                    "examples": [
+                      "active"
+                    ]
+                  },
+                  "session_type": {
+                    "type": "string",
+                    "enum": [
+                      "pyrogram",
+                      "pyrogram_string",
+                      "kurigram",
+                      "kurigram_string",
+                      "telethon",
+                      "telethon_string",
+                      "tdata"
+                    ],
+                    "description": "Session file format to deliver. The '*_string' variants return a session string instead of a file.",
+                    "examples": [
+                      "pyrogram",
+                      "telethon_string"
+                    ]
+                  },
+                  "qty": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0.0,
+                    "description": "Number of sessions to order. Must be greater than zero.",
+                    "examples": [
+                      5
+                    ]
+                  },
+                  "force_full": {
+                    "type": "boolean",
+                    "description": "When true, the order fails unless the full requested quantity can be delivered; otherwise a partial delivery is accepted.",
+                    "default": false
+                  },
+                  "include_json": {
+                    "type": "boolean",
+                    "description": "When true, a JSON metadata file is delivered alongside each session.",
+                    "default": false
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "region_code",
+                  "section",
+                  "session_type",
+                  "qty"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true,
+                      "default": true
+                    },
+                    "result": {
+                      "properties": {
+                        "order_id": {
+                          "type": "string",
+                          "description": "Order identifier, used to poll delivery progress via TgAccountGetBuySessionsOrder.",
+                          "examples": [
+                            "507f1f77bcf86cd799439011"
+                          ]
+                        },
+                        "region_code": {
+                          "type": "string",
+                          "description": "ISO 3166-1 alpha-2 country code the sessions were ordered for, uppercased.",
+                          "examples": [
+                            "YE"
+                          ]
+                        },
+                        "section": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "spam",
+                            "frozen"
+                          ],
+                          "description": "Quality tier the sessions were ordered for.",
+                          "examples": [
+                            "active"
+                          ]
+                        },
+                        "session_type": {
+                          "type": "string",
+                          "enum": [
+                            "pyrogram",
+                            "pyrogram_string",
+                            "kurigram",
+                            "kurigram_string",
+                            "telethon",
+                            "telethon_string",
+                            "tdata"
+                          ],
+                          "description": "Session file format being delivered.",
+                          "examples": [
+                            "pyrogram"
+                          ]
+                        },
+                        "qty": {
+                          "type": "integer",
+                          "description": "Number of sessions requested in this order.",
+                          "examples": [
+                            5
+                          ]
+                        },
+                        "force_full": {
+                          "type": "boolean",
+                          "description": "Whether the order requires the full quantity to be delivered or fails."
+                        },
+                        "include_json": {
+                          "type": "boolean",
+                          "description": "Whether a JSON metadata file is delivered alongside each session."
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "processing",
+                            "delivering",
+                            "delivered",
+                            "cancelling",
+                            "cancelled"
+                          ],
+                          "description": "Current lifecycle stage of the order.",
+                          "default": "pending",
+                          "examples": [
+                            "pending"
+                          ]
+                        },
+                        "ready_count": {
+                          "type": "integer",
+                          "description": "Number of sessions prepared and ready for delivery so far.",
+                          "default": 0,
+                          "examples": [
+                            2
+                          ]
+                        }
+                      },
+                      "type": "object",
+                      "required": [
+                        "order_id",
+                        "region_code",
+                        "section",
+                        "session_type",
+                        "qty",
+                        "force_full",
+                        "include_json"
+                      ],
+                      "description": "A sessions order and its delivery progress."
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "result"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "BAD_REQUEST": {
+                    "$ref": "#/components/examples/BAD_REQUEST"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "UNAUTHORIZED": {
+                    "$ref": "#/components/examples/UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "API_KEY_PERMISSION_DENIED": {
+                    "$ref": "#/components/examples/API_KEY_PERMISSION_DENIED"
+                  },
+                  "USER_BANNED": {
+                    "$ref": "#/components/examples/USER_BANNED"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "INSUFFICIENT_BALANCE": {
+                    "$ref": "#/components/examples/INSUFFICIENT_BALANCE"
+                  },
+                  "TG_ACCOUNT_OUT_OF_STOCK": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_OUT_OF_STOCK"
+                  },
+                  "TG_ACCOUNT_SECTION_CLOSED": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_SECTION_CLOSED"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TOO_MANY_REQUESTS": {
+                    "$ref": "#/components/examples/TOO_MANY_REQUESTS"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "INTERNAL_SERVER_ERROR": {
+                    "$ref": "#/components/examples/INTERNAL_SERVER_ERROR"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "API_UNAVAILABLE": {
+                    "$ref": "#/components/examples/API_UNAVAILABLE"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/TgAccount/GetBuySessionsOrder": {
+      "get": {
+        "tags": [
+          "TgAccount"
+        ],
+        "summary": "TgAccountGetBuySessionsOrder",
+        "description": "Poll the progress of a previously placed sessions order.\n\nReturns the same order record as TgAccountBuySessions, with `status` and `ready_count`\nreflecting current delivery progress. Only the buyer who placed the order may read it.",
+        "operationId": "TgAccountGetBuySessionsOrder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "order_id": {
+                    "type": "string",
+                    "description": "24-character hexadecimal MongoDB ObjectId identifying a buy-sessions order.",
+                    "examples": [
+                      "507f1f77bcf86cd799439011"
+                    ]
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "order_id"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true,
+                      "default": true
+                    },
+                    "result": {
+                      "properties": {
+                        "order_id": {
+                          "type": "string",
+                          "description": "Order identifier, used to poll delivery progress via TgAccountGetBuySessionsOrder.",
+                          "examples": [
+                            "507f1f77bcf86cd799439011"
+                          ]
+                        },
+                        "region_code": {
+                          "type": "string",
+                          "description": "ISO 3166-1 alpha-2 country code the sessions were ordered for, uppercased.",
+                          "examples": [
+                            "YE"
+                          ]
+                        },
+                        "section": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "spam",
+                            "frozen"
+                          ],
+                          "description": "Quality tier the sessions were ordered for.",
+                          "examples": [
+                            "active"
+                          ]
+                        },
+                        "session_type": {
+                          "type": "string",
+                          "enum": [
+                            "pyrogram",
+                            "pyrogram_string",
+                            "kurigram",
+                            "kurigram_string",
+                            "telethon",
+                            "telethon_string",
+                            "tdata"
+                          ],
+                          "description": "Session file format being delivered.",
+                          "examples": [
+                            "pyrogram"
+                          ]
+                        },
+                        "qty": {
+                          "type": "integer",
+                          "description": "Number of sessions requested in this order.",
+                          "examples": [
+                            5
+                          ]
+                        },
+                        "force_full": {
+                          "type": "boolean",
+                          "description": "Whether the order requires the full quantity to be delivered or fails."
+                        },
+                        "include_json": {
+                          "type": "boolean",
+                          "description": "Whether a JSON metadata file is delivered alongside each session."
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "processing",
+                            "delivering",
+                            "delivered",
+                            "cancelling",
+                            "cancelled"
+                          ],
+                          "description": "Current lifecycle stage of the order.",
+                          "default": "pending",
+                          "examples": [
+                            "pending"
+                          ]
+                        },
+                        "ready_count": {
+                          "type": "integer",
+                          "description": "Number of sessions prepared and ready for delivery so far.",
+                          "default": 0,
+                          "examples": [
+                            2
+                          ]
+                        }
+                      },
+                      "type": "object",
+                      "required": [
+                        "order_id",
+                        "region_code",
+                        "section",
+                        "session_type",
+                        "qty",
+                        "force_full",
+                        "include_json"
+                      ],
+                      "description": "A sessions order and its delivery progress."
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "result"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "BAD_REQUEST": {
+                    "$ref": "#/components/examples/BAD_REQUEST"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "UNAUTHORIZED": {
+                    "$ref": "#/components/examples/UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TG_SESSIONS_ORDER_NOT_FOUND": {
+                    "$ref": "#/components/examples/TG_SESSIONS_ORDER_NOT_FOUND"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TOO_MANY_REQUESTS": {
+                    "$ref": "#/components/examples/TOO_MANY_REQUESTS"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "INTERNAL_SERVER_ERROR": {
+                    "$ref": "#/components/examples/INTERNAL_SERVER_ERROR"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "API_UNAVAILABLE": {
+                    "$ref": "#/components/examples/API_UNAVAILABLE"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/TgAccount/Sell": {
+      "post": {
+        "tags": [
+          "TgAccount"
+        ],
+        "summary": "TgAccountSell",
+        "description": "Start selling a Telegram account by requesting its login code.\n\nOpens a session against the given number and asks Telegram to send a login code,\nthen returns the delivery channel, the attempt budget and the expiry deadline. The\nseller completes the flow by submitting that code via TgAccountSetLoginCode.\n\nThe seller does not name a quality tier: the automated check resolves it, and pays the\nprice the tier had when the sale started.\n\nA seller has as many sales at once at their code or password step as their permissions allow\n(one by default, for a user with no API key): another account is accepted once one of them is\nregistered, cancelled via TgAccountCancelSell, or expired.\n\nThe account is released automatically if the code is not confirmed before expiry.",
+        "operationId": "TgAccountSell",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "phone_number": {
+                    "type": "string",
+                    "description": "Telegram account phone number in international E.164 format, including the leading '+'.",
+                    "examples": [
+                      "+967771234567"
+                    ]
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "phone_number"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true,
+                      "default": true
+                    },
+                    "result": {
+                      "properties": {
+                        "phone_number": {
+                          "type": "string",
+                          "description": "Telegram account phone number in international E.164 format, including the leading '+'.",
+                          "examples": [
+                            "+967771234567"
+                          ]
+                        },
+                        "expires_at": {
+                          "anyOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "description": "Unix timestamp (seconds, UTC) after which the login code request expires and the sell attempt is discarded.",
+                          "examples": [
+                            1754870400
+                          ]
+                        },
+                        "remaining_attempts": {
+                          "type": "integer",
+                          "description": "Number of code-submission attempts remaining for this account.",
+                          "examples": [
+                            3
+                          ]
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "email",
+                            "app"
+                          ],
+                          "description": "Delivery channel Telegram used to send the login code.",
+                          "examples": [
+                            "app"
+                          ]
+                        }
+                      },
+                      "type": "object",
+                      "required": [
+                        "phone_number",
+                        "expires_at",
+                        "remaining_attempts",
+                        "type"
+                      ],
+                      "description": "Login code delivery details for an account being sold."
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "result"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "BAD_REQUEST": {
+                    "$ref": "#/components/examples/BAD_REQUEST"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "UNAUTHORIZED": {
+                    "$ref": "#/components/examples/UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "API_KEY_PERMISSION_DENIED": {
+                    "$ref": "#/components/examples/API_KEY_PERMISSION_DENIED"
+                  },
+                  "TG_ACCOUNT_SALES_LIMIT_REACHED": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_SALES_LIMIT_REACHED"
+                  },
+                  "USER_BANNED": {
+                    "$ref": "#/components/examples/USER_BANNED"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TG_ACCOUNT_ALREADY_STORED": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_ALREADY_STORED"
+                  },
+                  "TG_ACCOUNT_FLOOD_WAIT": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_FLOOD_WAIT"
+                  },
+                  "TG_ACCOUNT_SECTION_CLOSED": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_SECTION_CLOSED"
+                  },
+                  "TG_ACCOUNT_SELL_STATUS_MISMATCH": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_SELL_STATUS_MISMATCH"
+                  },
+                  "TG_ACCOUNT_STATUS_INVALID": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_STATUS_INVALID"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TOO_MANY_REQUESTS": {
+                    "$ref": "#/components/examples/TOO_MANY_REQUESTS"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "INTERNAL_SERVER_ERROR": {
+                    "$ref": "#/components/examples/INTERNAL_SERVER_ERROR"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "API_UNAVAILABLE": {
+                    "$ref": "#/components/examples/API_UNAVAILABLE"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/TgAccount/SetLoginCode": {
+      "post": {
+        "tags": [
+          "TgAccount"
+        ],
+        "summary": "TgAccountSetLoginCode",
+        "description": "Submit the Telegram login code for an account being sold.\n\nA call consumes an attempt only when the seller is the cause: a wrong code, or Telegram\nanswers with `FloodWait`. On success the account is registered and enters the automated\nchecking period, and the response describes that checking window.\n\nIf the account has two-step verification enabled the flow moves to the password stage\ninstead: when `password` was supplied it is applied immediately and checking proceeds,\notherwise the caller is told a password is required.",
+        "operationId": "TgAccountSetLoginCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "phone_number": {
+                    "type": "string",
+                    "description": "Telegram account phone number in international E.164 format, including the leading '+'.",
+                    "examples": [
+                      "+967771234567"
+                    ]
+                  },
+                  "code": {
+                    "type": "string",
+                    "description": "Telegram login verification code. Embedded spaces are stripped before validation.",
+                    "examples": [
+                      "12345"
+                    ]
+                  },
+                  "password": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Two-step verification password, supplied upfront. When the account requires one, it is applied immediately instead of returning TG_ACCOUNT_PASSWORD_NEEDED.",
+                    "examples": [
+                      "my-2fa-password"
+                    ]
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "phone_number",
+                  "code"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true,
+                      "default": true
+                    },
+                    "result": {
+                      "properties": {
+                        "phone_number": {
+                          "type": "string",
+                          "description": "Telegram account phone number in international E.164 format, including the leading '+'.",
+                          "examples": [
+                            "+967771234567"
+                          ]
+                        },
+                        "checked_at": {
+                          "anyOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "description": "Unix timestamp (seconds, UTC) at which the account's automated checking period completes.",
+                          "examples": [
+                            1754870400
+                          ]
+                        }
+                      },
+                      "type": "object",
+                      "required": [
+                        "phone_number",
+                        "checked_at"
+                      ],
+                      "description": "An account being sold and the end of its automated checking period."
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "result"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TG_ACCOUNT_LOGIN_CODE_INVALID": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_LOGIN_CODE_INVALID"
+                  },
+                  "TG_ACCOUNT_PASSWORD_CHANGED": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_PASSWORD_CHANGED"
+                  },
+                  "TG_ACCOUNT_PASSWORD_INVALID": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_PASSWORD_INVALID"
+                  },
+                  "BAD_REQUEST": {
+                    "$ref": "#/components/examples/BAD_REQUEST"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TG_ACCOUNT_PASSWORD_NEEDED": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_PASSWORD_NEEDED"
+                  },
+                  "UNAUTHORIZED": {
+                    "$ref": "#/components/examples/UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TG_ACCOUNT_ATTEMPTS_EXHAUSTED": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_ATTEMPTS_EXHAUSTED"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TG_ACCOUNT_FLOOD_WAIT": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_FLOOD_WAIT"
+                  },
+                  "TG_ACCOUNT_SALE_ABORTED": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_SALE_ABORTED"
+                  },
+                  "TG_ACCOUNT_SELL_FLOOD_WAIT": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_SELL_FLOOD_WAIT"
+                  },
+                  "TG_ACCOUNT_SELL_STATUS_MISMATCH": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_SELL_STATUS_MISMATCH"
+                  },
+                  "TG_ACCOUNT_STATUS_EXPIRED": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_STATUS_EXPIRED"
+                  },
+                  "TG_ACCOUNT_STATUS_INVALID": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_STATUS_INVALID"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TOO_MANY_REQUESTS": {
+                    "$ref": "#/components/examples/TOO_MANY_REQUESTS"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "INTERNAL_SERVER_ERROR": {
+                    "$ref": "#/components/examples/INTERNAL_SERVER_ERROR"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "API_UNAVAILABLE": {
+                    "$ref": "#/components/examples/API_UNAVAILABLE"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/TgAccount/SetPassword": {
+      "post": {
+        "tags": [
+          "TgAccount"
+        ],
+        "summary": "TgAccountSetPassword",
+        "description": "Submit the two-step verification password for an account being sold.\n\nOnly valid while the account is awaiting a password. A call consumes an attempt only\nwhen the seller is the cause: a wrong or changed password, or Telegram answers with\n`FloodWait`. On success the account is registered and enters the automated checking\nperiod, and the response describes that checking window.",
+        "operationId": "TgAccountSetPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "phone_number": {
+                    "type": "string",
+                    "description": "Telegram account phone number in international E.164 format, including the leading '+'.",
+                    "examples": [
+                      "+967771234567"
+                    ]
+                  },
+                  "password": {
+                    "type": "string",
+                    "description": "Two-step verification password for an account awaiting password confirmation.",
+                    "examples": [
+                      "my-2fa-password"
+                    ]
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "phone_number",
+                  "password"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true,
+                      "default": true
+                    },
+                    "result": {
+                      "properties": {
+                        "phone_number": {
+                          "type": "string",
+                          "description": "Telegram account phone number in international E.164 format, including the leading '+'.",
+                          "examples": [
+                            "+967771234567"
+                          ]
+                        },
+                        "checked_at": {
+                          "anyOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "description": "Unix timestamp (seconds, UTC) at which the account's automated checking period completes.",
+                          "examples": [
+                            1754870400
+                          ]
+                        }
+                      },
+                      "type": "object",
+                      "required": [
+                        "phone_number",
+                        "checked_at"
+                      ],
+                      "description": "An account being sold and the end of its automated checking period."
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "result"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TG_ACCOUNT_PASSWORD_CHANGED": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_PASSWORD_CHANGED"
+                  },
+                  "TG_ACCOUNT_PASSWORD_INVALID": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_PASSWORD_INVALID"
+                  },
+                  "BAD_REQUEST": {
+                    "$ref": "#/components/examples/BAD_REQUEST"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "UNAUTHORIZED": {
+                    "$ref": "#/components/examples/UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TG_ACCOUNT_ATTEMPTS_EXHAUSTED": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_ATTEMPTS_EXHAUSTED"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TG_ACCOUNT_SELL_FLOOD_WAIT": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_SELL_FLOOD_WAIT"
+                  },
+                  "TG_ACCOUNT_SELL_STATUS_MISMATCH": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_SELL_STATUS_MISMATCH"
+                  },
+                  "TG_ACCOUNT_STATUS_EXPIRED": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_STATUS_EXPIRED"
+                  },
+                  "TG_ACCOUNT_STATUS_INVALID": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_STATUS_INVALID"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TOO_MANY_REQUESTS": {
+                    "$ref": "#/components/examples/TOO_MANY_REQUESTS"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "INTERNAL_SERVER_ERROR": {
+                    "$ref": "#/components/examples/INTERNAL_SERVER_ERROR"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "API_UNAVAILABLE": {
+                    "$ref": "#/components/examples/API_UNAVAILABLE"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/TgAccount/CancelSell": {
+      "post": {
+        "tags": [
+          "TgAccount"
+        ],
+        "summary": "TgAccountCancelSell",
+        "description": "Cancel the sale of an account that still waits for its login code or two-step password.\n\nThe account is released, and the seller may start selling another one at once. It counts\nas a failed sale of the seller, like a sale left to expire. An account already registered\ncannot be cancelled.",
+        "operationId": "TgAccountCancelSell",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "phone_number": {
+                    "type": "string",
+                    "description": "Telegram account phone number in international E.164 format, including the leading '+'.",
+                    "examples": [
+                      "+967771234567"
+                    ]
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "phone_number"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true,
+                      "default": true
+                    },
+                    "result": {
+                      "properties": {
+                        "phone_number": {
+                          "type": "string",
+                          "description": "Telegram account phone number in international E.164 format, including the leading '+'.",
+                          "examples": [
+                            "+967771234567"
+                          ]
+                        }
+                      },
+                      "type": "object",
+                      "required": [
+                        "phone_number"
+                      ],
+                      "description": "The account whose sale was cancelled."
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "result"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "BAD_REQUEST": {
+                    "$ref": "#/components/examples/BAD_REQUEST"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "UNAUTHORIZED": {
+                    "$ref": "#/components/examples/UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TG_ACCOUNT_STATUS_EXPIRED": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_STATUS_EXPIRED"
+                  },
+                  "TG_ACCOUNT_STATUS_INVALID": {
+                    "$ref": "#/components/examples/TG_ACCOUNT_STATUS_INVALID"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TOO_MANY_REQUESTS": {
+                    "$ref": "#/components/examples/TOO_MANY_REQUESTS"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "INTERNAL_SERVER_ERROR": {
+                    "$ref": "#/components/examples/INTERNAL_SERVER_ERROR"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "API_UNAVAILABLE": {
+                    "$ref": "#/components/examples/API_UNAVAILABLE"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/TgAccount/GetBuyCountries": {
+      "get": {
+        "tags": [
+          "TgAccount"
+        ],
+        "summary": "TgAccountGetBuyCountries",
+        "description": "List the countries currently open for buying, with accounts in stock, grouped by quality tier.\n\n`sections` and `region_codes` keep only the given tiers and countries, those not open being left\nout, then `offset` and `limit` take a part of what is left, ordered by country code. A country\ncomes with all its tiers that are left, and counts once in `total`, `offset` and `limit`. A tier\nwith no country in the part is left out.",
+        "operationId": "TgAccountGetBuyCountries",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "sections": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "spam",
+                            "frozen"
+                          ],
+                          "description": "An account section: active, spam or frozen."
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Only these quality tiers; all of them when omitted.",
+                    "examples": [
+                      [
+                        "active",
+                        "spam"
+                      ]
+                    ]
+                  },
+                  "region_codes": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": "string",
+                          "description": "ISO 3166-1 alpha-2 country code. Case-insensitive on input, normalized to lowercase.",
+                          "examples": [
+                            "ye",
+                            "sa"
+                          ]
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Only these countries, by ISO 3166-1 alpha-2 code, case-insensitive; all of them when omitted.",
+                    "examples": [
+                      [
+                        "ye",
+                        "sa"
+                      ]
+                    ]
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0.0,
+                    "description": "How many items of the list to skip.",
+                    "default": 0,
+                    "examples": [
+                      20
+                    ]
+                  },
+                  "limit": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1.0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The most items to return; all of them when omitted.",
+                    "examples": [
+                      10
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true,
+                      "default": true
+                    },
+                    "result": {
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "description": "Number of countries that match the request, before `offset` and `limit`.",
+                          "examples": [
+                            40
+                          ]
+                        },
+                        "sections": {
+                          "additionalProperties": {
+                            "additionalProperties": {
+                              "properties": {
+                                "price": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer"
+                                    },
+                                    {
+                                      "type": "number"
+                                    }
+                                  ]
+                                },
+                                "qty": {
+                                  "type": "integer"
+                                }
+                              },
+                              "type": "object",
+                              "required": [
+                                "price",
+                                "qty"
+                              ],
+                              "description": "Buy price of one country and the number of its accounts in stock."
+                            },
+                            "type": "object"
+                          },
+                          "propertyNames": {
+                            "type": "string",
+                            "enum": [
+                              "active",
+                              "spam",
+                              "frozen"
+                            ],
+                            "description": "An account section: active, spam or frozen."
+                          },
+                          "type": "object",
+                          "description": "Quality tiers mapped to their countries: upper-case country codes mapped to the price and the quantity in stock.",
+                          "examples": [
+                            {
+                              "active": {
+                                "YE": {
+                                  "price": 1.5,
+                                  "qty": 12
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "type": "object",
+                      "required": [
+                        "total",
+                        "sections"
+                      ],
+                      "description": "The countries open for buying, grouped by quality tier."
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "result"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "BAD_REQUEST": {
+                    "$ref": "#/components/examples/BAD_REQUEST"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "UNAUTHORIZED": {
+                    "$ref": "#/components/examples/UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TOO_MANY_REQUESTS": {
+                    "$ref": "#/components/examples/TOO_MANY_REQUESTS"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "INTERNAL_SERVER_ERROR": {
+                    "$ref": "#/components/examples/INTERNAL_SERVER_ERROR"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "API_UNAVAILABLE": {
+                    "$ref": "#/components/examples/API_UNAVAILABLE"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/TgAccount/GetSellCountries": {
+      "get": {
+        "tags": [
+          "TgAccount"
+        ],
+        "summary": "TgAccountGetSellCountries",
+        "description": "List the countries currently open for selling, grouped by quality tier.\n\n`sections` and `region_codes` keep only the given tiers and countries, those not open being left\nout, then `offset` and `limit` take a part of what is left, ordered by country code. A country\ncomes with all its tiers that are left, and counts once in `total`, `offset` and `limit`. A tier\nwith no country in the part is left out.",
+        "operationId": "TgAccountGetSellCountries",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "sections": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "spam",
+                            "frozen"
+                          ],
+                          "description": "An account section: active, spam or frozen."
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Only these quality tiers; all of them when omitted.",
+                    "examples": [
+                      [
+                        "active",
+                        "spam"
+                      ]
+                    ]
+                  },
+                  "region_codes": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": "string",
+                          "description": "ISO 3166-1 alpha-2 country code. Case-insensitive on input, normalized to lowercase.",
+                          "examples": [
+                            "ye",
+                            "sa"
+                          ]
+                        },
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Only these countries, by ISO 3166-1 alpha-2 code, case-insensitive; all of them when omitted.",
+                    "examples": [
+                      [
+                        "ye",
+                        "sa"
+                      ]
+                    ]
+                  },
+                  "offset": {
+                    "type": "integer",
+                    "minimum": 0.0,
+                    "description": "How many items of the list to skip.",
+                    "default": 0,
+                    "examples": [
+                      20
+                    ]
+                  },
+                  "limit": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1.0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The most items to return; all of them when omitted.",
+                    "examples": [
+                      10
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true,
+                      "default": true
+                    },
+                    "result": {
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "description": "Number of countries that match the request, before `offset` and `limit`.",
+                          "examples": [
+                            40
+                          ]
+                        },
+                        "sections": {
+                          "additionalProperties": {
+                            "additionalProperties": {
+                              "anyOf": [
+                                {
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": "number"
+                                }
+                              ]
+                            },
+                            "type": "object"
+                          },
+                          "propertyNames": {
+                            "type": "string",
+                            "enum": [
+                              "active",
+                              "spam",
+                              "frozen"
+                            ],
+                            "description": "An account section: active, spam or frozen."
+                          },
+                          "type": "object",
+                          "description": "Quality tiers mapped to their countries: upper-case country codes mapped to the selling price.",
+                          "examples": [
+                            {
+                              "active": {
+                                "YE": 1.2
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "type": "object",
+                      "required": [
+                        "total",
+                        "sections"
+                      ],
+                      "description": "The countries open for selling, grouped by quality tier."
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "result"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "BAD_REQUEST": {
+                    "$ref": "#/components/examples/BAD_REQUEST"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "UNAUTHORIZED": {
+                    "$ref": "#/components/examples/UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TOO_MANY_REQUESTS": {
+                    "$ref": "#/components/examples/TOO_MANY_REQUESTS"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "INTERNAL_SERVER_ERROR": {
+                    "$ref": "#/components/examples/INTERNAL_SERVER_ERROR"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "API_UNAVAILABLE": {
+                    "$ref": "#/components/examples/API_UNAVAILABLE"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/TgAccount/GetCountryInfo": {
+      "get": {
+        "tags": [
+          "TgAccount"
+        ],
+        "summary": "TgAccountGetCountryInfo",
+        "description": "Describe one country: its identity and its full buy/sell terms per quality tier.\n\nBuy terms carry the price and the quantity currently in stock; sell terms carry the\nprice and the automated checking duration. Fields are omitted where the tier is\nclosed, out of stock, or unconfigured.",
+        "operationId": "TgAccountGetCountryInfo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "region_code": {
+                    "type": "string",
+                    "description": "ISO 3166-1 alpha-2 country code. Case-insensitive on input, normalized to lowercase.",
+                    "examples": [
+                      "ye",
+                      "sa"
+                    ]
+                  }
+                },
+                "type": "object",
+                "required": [
+                  "region_code"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true,
+                      "default": true
+                    },
+                    "result": {
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "description": "English country name.",
+                          "examples": [
+                            "Yemen"
+                          ]
+                        },
+                        "calling_code": {
+                          "type": "integer",
+                          "description": "International dialing prefix, without the leading '+'.",
+                          "examples": [
+                            967
+                          ]
+                        },
+                        "region_code": {
+                          "type": "string",
+                          "description": "ISO 3166-1 alpha-2 country code, uppercased.",
+                          "examples": [
+                            "YE"
+                          ]
+                        },
+                        "flag": {
+                          "type": "string",
+                          "description": "Country flag as a Unicode regional-indicator emoji.",
+                          "examples": [
+                            "🇾🇪"
+                          ]
+                        },
+                        "buy_options": {
+                          "additionalProperties": {
+                            "properties": {
+                              "is_open": {
+                                "type": "boolean"
+                              },
+                              "price": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              "qty": {
+                                "type": "integer"
+                              }
+                            },
+                            "type": "object",
+                            "required": [
+                              "is_open"
+                            ],
+                            "description": "Buying terms of one quality tier."
+                          },
+                          "propertyNames": {
+                            "type": "string",
+                            "enum": [
+                              "active",
+                              "spam",
+                              "frozen"
+                            ],
+                            "description": "An account section: active, spam or frozen."
+                          },
+                          "type": "object",
+                          "description": "Buying availability per quality tier. 'price' and 'qty' are omitted when the tier is closed or out of stock.",
+                          "examples": [
+                            {
+                              "active": {
+                                "is_open": true,
+                                "price": 1.5,
+                                "qty": 12
+                              }
+                            }
+                          ]
+                        },
+                        "sell_options": {
+                          "additionalProperties": {
+                            "properties": {
+                              "is_open": {
+                                "type": "boolean"
+                              },
+                              "price": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "number"
+                                  }
+                                ]
+                              },
+                              "checking_time": {
+                                "type": "integer"
+                              }
+                            },
+                            "type": "object",
+                            "required": [
+                              "is_open"
+                            ],
+                            "description": "Selling terms of one quality tier."
+                          },
+                          "propertyNames": {
+                            "type": "string",
+                            "enum": [
+                              "active",
+                              "spam",
+                              "frozen"
+                            ],
+                            "description": "An account section: active, spam or frozen."
+                          },
+                          "type": "object",
+                          "description": "Selling availability per quality tier. 'price' and 'checking_time' are omitted when the tier is closed or unconfigured.",
+                          "examples": [
+                            {
+                              "active": {
+                                "checking_time": 86400,
+                                "is_open": true,
+                                "price": 1.2
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "calling_code",
+                        "region_code",
+                        "flag",
+                        "buy_options",
+                        "sell_options"
+                      ],
+                      "description": "A country's identity and its buy and sell terms per quality tier."
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "result"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "BAD_REQUEST": {
+                    "$ref": "#/components/examples/BAD_REQUEST"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "UNAUTHORIZED": {
+                    "$ref": "#/components/examples/UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TOO_MANY_REQUESTS": {
+                    "$ref": "#/components/examples/TOO_MANY_REQUESTS"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "INTERNAL_SERVER_ERROR": {
+                    "$ref": "#/components/examples/INTERNAL_SERVER_ERROR"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "API_UNAVAILABLE": {
+                    "$ref": "#/components/examples/API_UNAVAILABLE"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    },
+    "/User/GetBalance": {
+      "get": {
+        "tags": [
+          "User"
+        ],
+        "summary": "UserGetBalance",
+        "description": "Return the caller's wallet balances, broken down by type, along with their total.",
+        "operationId": "UserGetBalance",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true,
+                      "default": true
+                    },
+                    "result": {
+                      "properties": {
+                        "balances": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          },
+                          "propertyNames": {
+                            "type": "string",
+                            "enum": [
+                              "tg_account_sales",
+                              "top_up",
+                              "reward"
+                            ],
+                            "description": "A user's balance kind: the keys of `UserDoc.balances`."
+                          },
+                          "type": "object",
+                          "description": "Available balance broken down by wallet type.",
+                          "examples": [
+                            {
+                              "reward": 0.25,
+                              "tg_account_sales": 10.5,
+                              "top_up": 3.0
+                            }
+                          ]
+                        },
+                        "total": {
+                          "anyOf": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ],
+                          "description": "Sum of all wallet balances.",
+                          "examples": [
+                            13.75
+                          ]
+                        }
+                      },
+                      "type": "object",
+                      "required": [
+                        "balances",
+                        "total"
+                      ],
+                      "description": "The caller's wallet balances by type, and their total."
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "result"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "BAD_REQUEST": {
+                    "$ref": "#/components/examples/BAD_REQUEST"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "UNAUTHORIZED": {
+                    "$ref": "#/components/examples/UNAUTHORIZED"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "TOO_MANY_REQUESTS": {
+                    "$ref": "#/components/examples/TOO_MANY_REQUESTS"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "INTERNAL_SERVER_ERROR": {
+                    "$ref": "#/components/examples/INTERNAL_SERVER_ERROR"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "examples": {
+                  "API_UNAVAILABLE": {
+                    "$ref": "#/components/examples/API_UNAVAILABLE"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorResponse": {
+        "description": "Failed response; what went wrong is in `error`.",
+        "properties": {
+          "ok": {
+            "const": false,
+            "default": false,
+            "type": "boolean"
+          },
+          "error": {
+            "description": "What the client receives for an error.",
+            "properties": {
+              "id": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Identifier of the specific error; null for a general one.",
+                "examples": [
+                  "TG_ACCOUNT_PASSWORD_INVALID"
+                ]
+              },
+              "message": {
+                "description": "Message for people to read; its text can change, and that of an error with no `id` tells the cause.",
+                "type": "string"
+              },
+              "parameters": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {},
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Values of the error; missing when it has none."
+              }
+            },
+            "required": [
+              "id",
+              "message"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "ApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      }
+    },
+    "examples": {
+      "API_KEY_PERMISSION_DENIED": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "API_KEY_PERMISSION_DENIED",
+            "message": "Your API key may not do this operation (tg_account_sell).",
+            "parameters": {
+              "operation": "tg_account_sell"
+            }
+          }
+        },
+        "x-parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "operation": {
+              "description": "The operation the API key has no permission for.",
+              "enum": [
+                "tg_account_sell",
+                "tg_account_buy",
+                "tg_sessions_buy"
+              ],
+              "examples": [
+                "tg_account_sell"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "operation"
+          ],
+          "type": "object"
+        },
+        "description": "Parameters:\n\n- `operation`: The operation the API key has no permission for.",
+        "summary": "Your API key may not do this operation (tg_account_sell)."
+      },
+      "API_UNAVAILABLE": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "API_UNAVAILABLE",
+            "message": "The API is currently unavailable."
+          }
+        },
+        "summary": "The API is currently unavailable."
+      },
+      "BAD_REQUEST": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": null,
+            "message": "Bad Request"
+          }
+        },
+        "description": "A general error, with no `id`. This message is only an example: the real one tells the cause.",
+        "summary": "Bad Request"
+      },
+      "INSUFFICIENT_BALANCE": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "INSUFFICIENT_BALANCE",
+            "message": "You are does not have enough balance for this operation."
+          }
+        },
+        "summary": "You are does not have enough balance for this operation."
+      },
+      "INTERNAL_SERVER_ERROR": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "INTERNAL_SERVER_ERROR",
+            "message": "Internal server error."
+          }
+        },
+        "summary": "Internal server error."
+      },
+      "TG_ACCOUNT_ALREADY_STORED": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "TG_ACCOUNT_ALREADY_STORED",
+            "message": "A session already exists for this phone number."
+          }
+        },
+        "summary": "A session already exists for this phone number."
+      },
+      "TG_ACCOUNT_ATTEMPTS_EXHAUSTED": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "TG_ACCOUNT_ATTEMPTS_EXHAUSTED",
+            "message": "No remaining attempts left."
+          }
+        },
+        "summary": "No remaining attempts left."
+      },
+      "TG_ACCOUNT_FLOOD_WAIT": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "TG_ACCOUNT_FLOOD_WAIT",
+            "message": "Telegram limits this account for now. Try again after 60 seconds.",
+            "parameters": {
+              "wait_seconds": 60
+            }
+          }
+        },
+        "x-parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "wait_seconds": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "description": "Seconds Telegram asks to wait before the next request for this account.",
+              "examples": [
+                60
+              ]
+            }
+          },
+          "required": [
+            "wait_seconds"
+          ],
+          "type": "object"
+        },
+        "description": "Parameters:\n\n- `wait_seconds`: Seconds Telegram asks to wait before the next request for this account.",
+        "summary": "Telegram limits this account for now. Try again after 60 seconds."
+      },
+      "TG_ACCOUNT_LOGIN_CODE_INVALID": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "TG_ACCOUNT_LOGIN_CODE_INVALID",
+            "message": "The verification code is invalid. You have 2 attempts remaining until 1754870400 (Unix time).",
+            "parameters": {
+              "remaining_attempts": 2,
+              "expires_at": 1754870400
+            }
+          }
+        },
+        "x-parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "remaining_attempts": {
+              "description": "Code attempts the seller has left.",
+              "examples": [
+                2
+              ],
+              "type": "integer"
+            },
+            "expires_at": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "description": "When the code attempts expire, as a UTC Unix timestamp in seconds.",
+              "examples": [
+                1754870400
+              ]
+            }
+          },
+          "required": [
+            "remaining_attempts",
+            "expires_at"
+          ],
+          "type": "object"
+        },
+        "description": "Parameters:\n\n- `remaining_attempts`: Code attempts the seller has left.\n- `expires_at`: When the code attempts expire, as a UTC Unix timestamp in seconds.",
+        "summary": "The verification code is invalid. You have 2 attempts remaining until 1754870400 (Unix time)."
+      },
+      "TG_ACCOUNT_LOGIN_CODE_NOT_FOUND": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "TG_ACCOUNT_LOGIN_CODE_NOT_FOUND",
+            "message": "OTP code is not available for this session at the moment."
+          }
+        },
+        "summary": "OTP code is not available for this session at the moment."
+      },
+      "TG_ACCOUNT_OUT_OF_STOCK": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "TG_ACCOUNT_OUT_OF_STOCK",
+            "message": "No accounts available for purchase in this country."
+          }
+        },
+        "summary": "No accounts available for purchase in this country."
+      },
+      "TG_ACCOUNT_PASSWORD_CHANGED": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "TG_ACCOUNT_PASSWORD_CHANGED",
+            "message": "The password is Changed. You have 2 attempts remaining until 1754870400 (Unix time). Hint: my first school.",
+            "parameters": {
+              "remaining_attempts": 2,
+              "expires_at": 1754870400,
+              "hint": "my first school"
+            }
+          }
+        },
+        "x-parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "remaining_attempts": {
+              "description": "Password attempts the seller has left.",
+              "examples": [
+                2
+              ],
+              "type": "integer"
+            },
+            "expires_at": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "description": "When the password attempts expire, as a UTC Unix timestamp in seconds.",
+              "examples": [
+                1754870400
+              ]
+            },
+            "hint": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The account's password hint; missing when it has none.",
+              "examples": [
+                "my first school"
+              ]
+            }
+          },
+          "required": [
+            "remaining_attempts",
+            "expires_at",
+            "hint"
+          ],
+          "type": "object"
+        },
+        "description": "Parameters:\n\n- `remaining_attempts`: Password attempts the seller has left.\n- `expires_at`: When the password attempts expire, as a UTC Unix timestamp in seconds.\n- `hint`: The account's password hint; missing when it has none.",
+        "summary": "The password is Changed. You have 2 attempts remaining until 1754870400 (Unix time). Hint: my first school."
+      },
+      "TG_ACCOUNT_PASSWORD_INVALID": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "TG_ACCOUNT_PASSWORD_INVALID",
+            "message": "The password is invalid. You have 2 attempts remaining until 1754870400 (Unix time). Hint: my first school.",
+            "parameters": {
+              "remaining_attempts": 2,
+              "expires_at": 1754870400,
+              "hint": "my first school"
+            }
+          }
+        },
+        "x-parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "remaining_attempts": {
+              "description": "Password attempts the seller has left.",
+              "examples": [
+                2
+              ],
+              "type": "integer"
+            },
+            "expires_at": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "description": "When the password attempts expire, as a UTC Unix timestamp in seconds.",
+              "examples": [
+                1754870400
+              ]
+            },
+            "hint": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The account's password hint; missing when it has none.",
+              "examples": [
+                "my first school"
+              ]
+            }
+          },
+          "required": [
+            "remaining_attempts",
+            "expires_at",
+            "hint"
+          ],
+          "type": "object"
+        },
+        "description": "Parameters:\n\n- `remaining_attempts`: Password attempts the seller has left.\n- `expires_at`: When the password attempts expire, as a UTC Unix timestamp in seconds.\n- `hint`: The account's password hint; missing when it has none.",
+        "summary": "The password is invalid. You have 2 attempts remaining until 1754870400 (Unix time). Hint: my first school."
+      },
+      "TG_ACCOUNT_PASSWORD_NEEDED": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "TG_ACCOUNT_PASSWORD_NEEDED",
+            "message": "Two-step verification password is required to complete authentication for +967771234567. Password hint: my first school. You have 3 attempts remaining until 1754870400 (Unix time).",
+            "parameters": {
+              "account": "+967771234567",
+              "hint": "my first school",
+              "remaining_attempts": 3,
+              "expires_at": 1754870400
+            }
+          }
+        },
+        "x-parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "account": {
+              "description": "Phone number of the account.",
+              "examples": [
+                "+967771234567"
+              ],
+              "type": "string"
+            },
+            "hint": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The account's password hint; missing when it has none.",
+              "examples": [
+                "my first school"
+              ]
+            },
+            "remaining_attempts": {
+              "description": "Password attempts the seller is given.",
+              "examples": [
+                3
+              ],
+              "type": "integer"
+            },
+            "expires_at": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "description": "When the password attempts expire, as a UTC Unix timestamp in seconds.",
+              "examples": [
+                1754870400
+              ]
+            }
+          },
+          "required": [
+            "account",
+            "hint",
+            "remaining_attempts",
+            "expires_at"
+          ],
+          "type": "object"
+        },
+        "description": "Parameters:\n\n- `account`: Phone number of the account.\n- `hint`: The account's password hint; missing when it has none.\n- `remaining_attempts`: Password attempts the seller is given.\n- `expires_at`: When the password attempts expire, as a UTC Unix timestamp in seconds.",
+        "summary": "Two-step verification password is required to complete authentication for +967771234567. Password hint: my first school. You have 3 attempts remaining until 1754870400 (Unix time)."
+      },
+      "TG_ACCOUNT_SALES_LIMIT_REACHED": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "TG_ACCOUNT_SALES_LIMIT_REACHED",
+            "message": "Your API key reached its limit of 3 sales at once.",
+            "parameters": {
+              "max_concurrent": 3
+            }
+          }
+        },
+        "x-parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "max_concurrent": {
+              "description": "How many accounts the API key may have at the code or password step at once.",
+              "examples": [
+                3
+              ],
+              "type": "integer"
+            }
+          },
+          "required": [
+            "max_concurrent"
+          ],
+          "type": "object"
+        },
+        "description": "Parameters:\n\n- `max_concurrent`: How many accounts the API key may have at the code or password step at once.",
+        "summary": "Your API key reached its limit of 3 sales at once."
+      },
+      "TG_ACCOUNT_SALE_ABORTED": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "TG_ACCOUNT_SALE_ABORTED",
+            "message": "The sale of this account was stopped (login_code_expired), and the account is being removed.",
+            "parameters": {
+              "reason": "login_code_expired"
+            }
+          }
+        },
+        "x-parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "reason": {
+              "description": "Why the sale was stopped: the login code expired, Telegram rejects the phone number, or the number has no Telegram account or is banned.",
+              "enum": [
+                "login_code_expired",
+                "phone_number_invalid",
+                "phone_number_unoccupied",
+                "phone_number_banned"
+              ],
+              "type": "string",
+              "examples": [
+                "login_code_expired"
+              ]
+            }
+          },
+          "required": [
+            "reason"
+          ],
+          "type": "object"
+        },
+        "description": "Parameters:\n\n- `reason`: Why the sale was stopped: the login code expired, Telegram rejects the phone number, or the number has no Telegram account or is banned.",
+        "summary": "The sale of this account was stopped (login_code_expired), and the account is being removed."
+      },
+      "TG_ACCOUNT_SECTION_CLOSED": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "TG_ACCOUNT_SECTION_CLOSED",
+            "message": "The buy operation is not allowed for Yemen 🇾🇪 country active account section at the moment.",
+            "parameters": {
+              "operation": "buy",
+              "country": "Yemen 🇾🇪",
+              "section": "active"
+            }
+          }
+        },
+        "x-parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "operation": {
+              "description": "What the section is closed for.",
+              "enum": [
+                "sell",
+                "buy"
+              ],
+              "type": "string",
+              "examples": [
+                "buy"
+              ]
+            },
+            "country": {
+              "description": "Full name of the country.",
+              "examples": [
+                "Yemen 🇾🇪"
+              ],
+              "type": "string"
+            },
+            "section": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Account section; missing when no section of the country is open for selling.",
+              "examples": [
+                "active"
+              ]
+            }
+          },
+          "required": [
+            "operation",
+            "country",
+            "section"
+          ],
+          "type": "object"
+        },
+        "description": "Parameters:\n\n- `operation`: What the section is closed for.\n- `country`: Full name of the country.\n- `section`: Account section; missing when no section of the country is open for selling.",
+        "summary": "The buy operation is not allowed for Yemen 🇾🇪 country active account section at the moment."
+      },
+      "TG_ACCOUNT_SELL_FLOOD_WAIT": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "TG_ACCOUNT_SELL_FLOOD_WAIT",
+            "message": "Telegram limits this account for now. Try again after 60 seconds. You have 2 attempts remaining until 1754870400 (Unix time).",
+            "parameters": {
+              "wait_seconds": 60,
+              "remaining_attempts": 2,
+              "expires_at": 1754870400,
+              "hint": "my first school"
+            }
+          }
+        },
+        "x-parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "wait_seconds": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "description": "Seconds Telegram asks to wait before the next try for this account.",
+              "examples": [
+                60
+              ]
+            },
+            "remaining_attempts": {
+              "description": "Attempts the seller has left in the current step.",
+              "examples": [
+                2
+              ],
+              "type": "integer"
+            },
+            "expires_at": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "description": "When the attempts of the current step expire, as a UTC Unix timestamp in seconds.",
+              "examples": [
+                1754870400
+              ]
+            },
+            "hint": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The account's password hint, at the password step; missing at the code step or when it has none.",
+              "examples": [
+                "my first school"
+              ]
+            }
+          },
+          "required": [
+            "wait_seconds",
+            "remaining_attempts",
+            "expires_at",
+            "hint"
+          ],
+          "type": "object"
+        },
+        "description": "Parameters:\n\n- `wait_seconds`: Seconds Telegram asks to wait before the next try for this account.\n- `remaining_attempts`: Attempts the seller has left in the current step.\n- `expires_at`: When the attempts of the current step expire, as a UTC Unix timestamp in seconds.\n- `hint`: The account's password hint, at the password step; missing at the code step or when it has none.",
+        "summary": "Telegram limits this account for now. Try again after 60 seconds. You have 2 attempts remaining until 1754870400 (Unix time)."
+      },
+      "TG_ACCOUNT_SELL_STATUS_MISMATCH": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "TG_ACCOUNT_SELL_STATUS_MISMATCH",
+            "message": "The sale of this account is at the password_checking step, which does not allow this operation. You have 3 attempts remaining until 1754870400 (Unix time).",
+            "parameters": {
+              "status": "password_checking",
+              "remaining_attempts": 3,
+              "expires_at": 1754870400,
+              "hint": "my old pet"
+            }
+          }
+        },
+        "x-parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "description": "The step the sale is at: waiting for the login code, or for the two-step verification password.",
+              "enum": [
+                "code_checking",
+                "password_checking"
+              ],
+              "examples": [
+                "password_checking"
+              ],
+              "type": "string"
+            },
+            "remaining_attempts": {
+              "description": "Submission attempts left for the step.",
+              "examples": [
+                3
+              ],
+              "type": "integer"
+            },
+            "expires_at": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "description": "When the step expires and the account is released, as a UTC Unix timestamp in seconds.",
+              "examples": [
+                1754870400
+              ]
+            },
+            "hint": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The account's password hint; missing at the code step, or when it has none.",
+              "examples": [
+                "my old pet"
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "remaining_attempts",
+            "expires_at"
+          ],
+          "type": "object"
+        },
+        "description": "Parameters:\n\n- `status`: The step the sale is at: waiting for the login code, or for the two-step verification password.\n- `remaining_attempts`: Submission attempts left for the step.\n- `expires_at`: When the step expires and the account is released, as a UTC Unix timestamp in seconds.\n- `hint`: The account's password hint; missing at the code step, or when it has none.",
+        "summary": "The sale of this account is at the password_checking step, which does not allow this operation. You have 3 attempts remaining until 1754870400 (Unix time)."
+      },
+      "TG_ACCOUNT_STATUS_EXPIRED": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "TG_ACCOUNT_STATUS_EXPIRED",
+            "message": "This operation cannot be performed because the status has expired."
+          }
+        },
+        "summary": "This operation cannot be performed because the status has expired."
+      },
+      "TG_ACCOUNT_STATUS_INVALID": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "TG_ACCOUNT_STATUS_INVALID",
+            "message": "The account is not in a valid status to perform this operation."
+          }
+        },
+        "summary": "The account is not in a valid status to perform this operation."
+      },
+      "TG_SESSIONS_ORDER_NOT_FOUND": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "TG_SESSIONS_ORDER_NOT_FOUND",
+            "message": "Order 507f1f77bcf86cd799439011 not found.",
+            "parameters": {
+              "order_id": "507f1f77bcf86cd799439011"
+            }
+          }
+        },
+        "x-parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "order_id": {
+              "description": "The order id the request asked for.",
+              "examples": [
+                "507f1f77bcf86cd799439011"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "order_id"
+          ],
+          "type": "object"
+        },
+        "description": "Parameters:\n\n- `order_id`: The order id the request asked for.",
+        "summary": "Order 507f1f77bcf86cd799439011 not found."
+      },
+      "TOO_MANY_REQUESTS": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "TOO_MANY_REQUESTS",
+            "message": "Too many requests. Please try again after 30s.",
+            "parameters": {
+              "retry_after": 30
+            }
+          }
+        },
+        "x-parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "retry_after": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "description": "Seconds until the rate limit takes the next request.",
+              "examples": [
+                30
+              ]
+            }
+          },
+          "required": [
+            "retry_after"
+          ],
+          "type": "object"
+        },
+        "description": "Parameters:\n\n- `retry_after`: Seconds until the rate limit takes the next request.",
+        "summary": "Too many requests. Please try again after 30s."
+      },
+      "UNAUTHORIZED": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": null,
+            "message": "Unauthorized"
+          }
+        },
+        "description": "A general error, with no `id`. This message is only an example: the real one tells the cause.",
+        "summary": "Unauthorized"
+      },
+      "USER_BANNED": {
+        "value": {
+          "ok": false,
+          "error": {
+            "id": "USER_BANNED",
+            "message": "You are banned from this operation (tg_account_sell).",
+            "parameters": {
+              "ban_type": "tg_account_sell",
+              "ban_duration": 3600
+            }
+          }
+        },
+        "x-parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "ban_type": {
+              "description": "What the user is banned from.",
+              "enum": [
+                "tg_account_sell",
+                "tg_account_buy"
+              ],
+              "type": "string",
+              "examples": [
+                "tg_account_sell"
+              ]
+            },
+            "ban_duration": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Seconds left of the ban; missing when the ban is permanent.",
+              "examples": [
+                3600
+              ]
+            }
+          },
+          "required": [
+            "ban_type"
+          ],
+          "type": "object"
+        },
+        "description": "Parameters:\n\n- `ban_type`: What the user is banned from.\n- `ban_duration`: Seconds left of the ban; missing when the ban is permanent.",
+        "summary": "You are banned from this operation (tg_account_sell)."
+      }
+    }
+  }
+}

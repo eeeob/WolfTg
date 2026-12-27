@@ -34,7 +34,7 @@ pip install WolfTg
 pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall
 ```
 ### 🔹 بدون التبعيات
-ثبّت التبعيات بنفسك أولًا: `pydantic` و `aiohttp[speedups]` و `pytrove[country,phone]`، و `typing-extensions` على Python 3.10.
+ثبّت التبعيات بنفسك أولًا: `pydantic` و `aiohttp[speedups]` و `pytrove`، و `typing-extensions` على Python 3.10.
 ```bash
 pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall --no-deps
 ```
@@ -48,12 +48,12 @@ pip install git+https://github.com/eeeob/WolfTg.git --force-reinstall --no-deps
 import asyncio
 
 from WolfTg import Client
-from WolfTg.methods import GetBalance
+from WolfTg.methods import UserGetBalance
 
 
 async def main():
     async with Client(api_key="YOUR_API_KEY") as client:
-        result = await client(GetBalance())
+        result = await client(UserGetBalance())
         print(result)
 
 
@@ -68,12 +68,12 @@ asyncio.run(main())
 import asyncio
 
 from WolfTg import Client
-from WolfTg.methods import GetBalance
+from WolfTg.methods import UserGetBalance
 
 
 async def get_balance():
     async with Client(api_key="YOUR_API_KEY") as client:
-        return await client(GetBalance())
+        return await client(UserGetBalance())
 
 
 result = asyncio.run(get_balance())
@@ -81,51 +81,58 @@ result = asyncio.run(get_balance())
 
 ## الإعدادات
 
-القيم الافتراضية للـ session تُمرَّر في `session_kwargs`، ويمكن تغيير `timeout` و`retries` و`sleep_threshold` لكل استدعاء:
+تُضبط `timeout` و`retries` و`sleep_threshold` و`retry_delay` في العميل، ويمكن تغييرها لكل استدعاء.
+يستقبل `session_factory` كلاس الـ session؛ ولضبط خيارات الـ session نفسها استخدم `functools.partial`:
 
 ```python
+from functools import partial
+
+from WolfTg import Client
+from WolfTg.session import AiohttpSession
+
 client = Client(
     api_key="YOUR_API_KEY",
-    session_kwargs={
-        "timeout": 30,  # seconds per request (default 60)
-        "retries": 3,  # attempts on a short rate limit (default 1)
-        "sleep_threshold": 60,  # longest rate-limit wait to sleep through (default 60)
-        "limit": 50,  # aiohttp connection pool size (default 100)
-    },
+    timeout=30,  # seconds per attempt (default 60); None waits with no limit
+    retries=3,  # attempts per request in total (default 1: never retry)
+    sleep_threshold=60,  # longest rate-limit wait to sleep through (default 60)
+    retry_delay=5,  # seconds to wait after a server or connection error (default 5)
+    # aiohttp connection pool size (default 100)
+    session_factory=partial(AiohttpSession, limit=50),
 )
 
-result = await client(GetBalance(), timeout=10)  # overrides the session default
+result = await client(UserGetBalance(), timeout=10)  # overrides the client
 ```
 
-`retries` يخص الـ rate limit فقط (HTTP 420). الطلب الذي ينتهي بـ timeout لا يُرسل مرة ثانية، لأن الخادم قد يكون نفّذه.
+إذا كانت `retries` أكبر من 1، تُعاد المحاولة في هذه الحالات فقط:
 
-يمكن استخدام transport آخر عبر `session_factory=`: subclass من `WolfTg.session.Session` ينفّذ `make_request`.
+| الخطأ | الانتظار قبل المحاولة التالية |
+|---|---|
+| `TooManyRequests` | المدة التي يطلبها الـ API؛ ويُرفع فورًا إن تجاوزت `sleep_threshold` |
+| `INTERNAL_SERVER_ERROR` و `API_UNAVAILABLE` | `retry_delay` |
+| `ConnectionFailedError` (لم يُفتح الاتصال أصلًا) | `retry_delay` |
+
+أي خطأ آخر يُرفع فورًا. لا يُعاد إرسال الطلب بعد timeout أو انقطاع الاتصال أو خطأ غير معروف (مثل صفحة 502
+من proxy)، لأن الخادم قد يكون نفّذه.
+
+يمكن استخدام transport آخر بالطريقة نفسها: subclass من `WolfTg.session.Session` ينفّذ `make_request`.
 
 ## الأخطاء
 
-كل خطأ من الـ API هو subclass من `WolfTg.errors.ApiError`، واسمه مأخوذ من `error_id`:
+كل خطأ من الـ API هو subclass من `WolfTg.errors.ApiError`، واسمه مأخوذ من الـ id الخاص به.
+القيم التي يرسلها الـ API معه موجودة في `parameters`، بنوع محدد لكل خطأ:
 
 ```python
-from WolfTg.enums import AccountSection
-from WolfTg.errors import ApiError, InsufficientBalance
-from WolfTg.methods import BuyAccount
+from WolfTg.errors import ApiError, InsufficientBalance, TooManyRequests
+from WolfTg.methods import TgAccountBuy
 
 try:
-    await client(BuyAccount(country_code="us", section=AccountSection.ACTIVE))
+    await client(TgAccountBuy(region_code="us", section="active"))
 except InsufficientBalance:
     ...
+except TooManyRequests as e:
+    print(e.parameters.retry_after)
 except ApiError as e:
-    print(e)
-```
-
-يمكن أيضاً تسجيل handlers على العميل. تُشغَّل ثم يُعاد رفع الخطأ:
-
-```python
-async def log_error(error, client, method):
-    print(type(method).__name__, error)
-
-
-client = Client(api_key="YOUR_API_KEY", error_handlers={ApiError: log_error})
+    print(e.error_id, e.message)
 ```
 
 ## التوثيق

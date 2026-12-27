@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, TypeAlias
 
 import importlib.util
+import json
 import sys
 
 from WolfTg.session import Session
@@ -15,30 +16,33 @@ if TYPE_CHECKING:
 
     from pytrove.typings import Number
 
-    from WolfTg.models import RequestData
+    from WolfTg.session import RequestData
 
-OK_BODY = '{"ok": true, "result": {"balances": {"buy": 1.0}, "total": 1.0}}'
-ERR_BODY = '{"ok": false, "error_id": "INVALID_SECTION", "message": "bad", "error_value": "x"}'
+OK_BODY = '{"ok": true, "result": {"balances": {"top_up": 1.0}, "total": 1.0}}'
+ERR_BODY = '{"ok": false, "error": {"id": null, "message": "bad"}}'
 
 Responses: TypeAlias = list[tuple[int, str]]
 
 
-def rate_limited_body(error_value: int | str) -> str:
-    return (
-        '{"ok": false, "error_id": "TOO_MANY_REQUESTS", '
-        f'"message": "slow down", "error_value": {error_value}}}'
-    )
+def error_body(error_id: str, parameters: dict[str, Any] | None = None) -> str:
+    error = {"id": error_id, "message": "boom", "parameters": parameters}
+    return json.dumps({"ok": False, "error": error})
+
+
+def rate_limited_body(retry_after: float | str) -> str:
+    return error_body("TOO_MANY_REQUESTS", {"retry_after": retry_after})
 
 
 class FakeSession(Session):
     """Session that replays canned (status, body) pairs instead of hitting the network."""
 
-    def __init__(self, *args: Any, responses: Responses | None = None, **kw: Any) -> None:
-        super().__init__(*args, **kw)
+    def __init__(self, responses: Responses | None = None) -> None:
         self._responses = list(responses or [(200, OK_BODY)])
         self.calls = 0
 
-    async def make_request(self, request_data: RequestData, *, timeout: Number) -> tuple[int, str]:
+    async def make_request(
+        self, request_data: RequestData, *, timeout: Number | None
+    ) -> tuple[int, str]:
         self.calls += 1
         self.last_request = request_data
         # repeat the final response once exhausted
@@ -48,7 +52,9 @@ class FakeSession(Session):
 class TimingOutSession(FakeSession):
     """Session whose every request times out; still counts `calls`."""
 
-    async def make_request(self, request_data: RequestData, *, timeout: Number) -> tuple[int, str]:
+    async def make_request(
+        self, request_data: RequestData, *, timeout: Number | None
+    ) -> tuple[int, str]:
         self.calls += 1
         raise TimeoutError
 
@@ -63,5 +69,5 @@ def load_module(path: Path, name: str) -> Any:
     return module
 
 
-# make(responses=None, **session_kw) -> session_factory accepted by Client
-SessionFactory: TypeAlias = Callable[..., Callable[..., FakeSession]]
+# make(responses=None) -> session_factory accepted by Client
+SessionFactory: TypeAlias = Callable[..., Callable[[], FakeSession]]

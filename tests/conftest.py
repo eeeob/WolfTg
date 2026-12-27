@@ -2,7 +2,8 @@
 
 from __future__ import annotations as _annotations
 
-from typing import TYPE_CHECKING, Any
+from functools import partial
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -16,9 +17,9 @@ if TYPE_CHECKING:
 
 @pytest.fixture
 def session_factory() -> SessionFactory:
-    """Build a session_factory yielding a FakeSession with given responses/kwargs."""
+    """Build a session_factory yielding a FakeSession with the given responses."""
 
-    def make(responses: Responses | None = None, **session_kw: Any) -> Callable[..., FakeSession]:
-        return lambda client, **kw: FakeSession(client, responses=responses, **{**session_kw, **kw})
+    def make(responses: Responses | None = None) -> Callable[[], FakeSession]:
+        return partial(FakeSession, responses)
 
     return make

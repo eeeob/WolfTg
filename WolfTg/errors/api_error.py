@@ -4,7 +4,9 @@ from __future__ import annotations as _annotations
 
 from typing import Any, ClassVar, TYPE_CHECKING
 
-from .exceptions.all import exceptions as exceptions_dict
+from pydantic import ValidationError
+
+from ..methods import ApiObject
 from . import exceptions
 
 import sys
@@ -19,75 +21,81 @@ if TYPE_CHECKING:
 
 
 class ApiError(Exception):
-    """Base class for errors returned by the WolfTg API."""
+    """Base class for errors returned by the WolfTg API.
 
-    ID = None
-    CODE = None
-    NAME = None
-    MESSAGE = "{value}"
+    Attributes:
+        message: The API's text; it can change, so decide by the class or `error_id`.
+        error_id: The id the API sent, or None for a general error.
+        parameters: The values of the error, typed per class (`PARAMETERS_TYPE`).
+    """
 
-    STORE_VALUE: ClassVar[bool] = True
+    ID: ClassVar[str | None] = None
+    CODE: ClassVar[int | None] = None
+    NAME: ClassVar[str | None] = None
+    PARAMETERS_TYPE: ClassVar[type[ApiObject]] = ApiObject
+
+    # Any here; each generated class narrows it
+    parameters: Any
 
     def __init__(
         self,
-        value: Any | None = None,
+        message: str,
         method_name: str | None = None,
+        *,
+        error_id: str | None = None,
+        parameters: Any = None,
     ) -> None:
-        """Build the error message from the class metadata and the API value.
+        """Store what the API reported and build the error text.
 
         Args:
-            value: Value reported by the API, formatted into `MESSAGE`.
+            message: The API's description of the error.
             method_name: Name of the API method that caused the error.
+            error_id: The error id the API sent.
+            parameters: The raw values of the error.
         """
-        text = value
-        if self.STORE_VALUE:
-            try:
-                text = self.MESSAGE.format(value=value)
-            except (KeyError, IndexError, TypeError):
-                # value بشكل غير متوقع (مثل null بدل dict): لا نُسقط الخطأ الأصلي
-                text = f"{self.MESSAGE} (value={value!r})"
-
         super().__init__(
-            "WolfTg says: [{} {}] - {} {}".format(
+            "WolfTg says: [{} {}] - {}{}".format(
                 self.CODE,
-                self.ID or self.NAME,
-                text,
-                f'(caused by "{method_name}")' if method_name else "",
+                error_id or self.NAME,
+                message,
+                f' (caused by "{method_name}")' if method_name else "",
             )
         )
+        self.message = message
+        self.error_id = error_id
 
-        self.value = value if self.STORE_VALUE else None
+        values = parameters if isinstance(parameters, dict) else {}
+        try:
+            self.parameters = self.PARAMETERS_TYPE.model_validate(values)
+        except ValidationError:
+            # Unexpected values are kept as they are, so they never hide the original error
+            self.parameters = self.PARAMETERS_TYPE.model_construct(**values)
 
     @staticmethod
-    def raise_it(error_code: int, response: Response, method_name: str | None = None) -> Never:
-        """Raise the exception class registered for `error_code` and the response `error_id`.
+    def raise_it(status_code: int, response: Response, method_name: str | None = None) -> Never:
+        """Raise the exception class registered for `status_code` and the response's error id.
 
-        Falls back to the status code's generic exception for an unknown `error_id`,
-        and to `UnknownError` for an unknown status code.
+        Falls back to the status code's general exception for an unknown id, and to
+        `UnknownError` for an unknown status code.
 
         Raises:
             ApiError: Always; the subclass matching the error.
         """
-        error_message = response.message
+        error = response.error
+        error_id = error.id if error else None
+        message = error.message if error else "No error details in the response"
+        class_by_id = exceptions.EXCEPTIONS.get(status_code)
 
-        if error_code not in exceptions_dict:
-            raise UnknownError(
-                value=f"[{error_code} {error_message}]",
-                method_name=method_name,
-            )
-
-        error_id = response.error_id
-
-        if error_id not in exceptions_dict[error_code]:
-            raise getattr(exceptions, exceptions_dict[error_code]["_"])(
-                value=f"[{error_code} {error_message}]", method_name=method_name
-            )
-
-        error_cls = getattr(exceptions, exceptions_dict[error_code][error_id])
+        if class_by_id is None:
+            error_cls, message = UnknownError, f"HTTP {status_code}: {message}"
+        else:
+            error_cls = class_by_id.get(error_id, class_by_id[None])
 
         raise error_cls(
-            value=response.error_value if error_cls.STORE_VALUE else error_message,
-            method_name=method_name,
+            message,
+            method_name,
+            error_id=error_id,
+            parameters=error.parameters if error else None,
         )
 
 

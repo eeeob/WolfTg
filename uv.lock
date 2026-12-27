@@ -1179,15 +1179,6 @@ wheels = [
 ]
 
 [[package]]
-name = "phonenumbers"
-version = "9.0.42"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/ea/e0/b6c30d6bb4255fc999f7fe3b7f7821dbe7a92272768f3b57b6939f4eedcf/phonenumbers-9.0.42.tar.gz", hash = "sha256:83ddc20edea93814f5bb2ee8d365b3ef64fa274c8a4f6d06bd8b2c7996030564", size = 2312652, upload-time = "2026-10-27T07:49:34.218Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/33/92/517a82af51c58601d3e9c2e5757587f1d8201143ce98ac62f262d47f3355/phonenumbers-9.0.42-py2.py3-none-any.whl", hash = "sha256:321c92d9734bfb4adc64575f940da26463f09fc79ac692b43a35f9306e4ecc7d", size = 2595813, upload-time = "2026-10-27T07:49:32.576Z" },
-]
-
-[[package]]
 name = "platformdirs"
 version = "4.12.4"
 source = { registry = "https://pypi.org/simple" }
@@ -1620,15 +1611,6 @@ wheels = [
 ]
 
 [[package]]
-name = "pycountry"
-version = "26.2.16"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/de/1d/061b9e7a48b85cfd69f33c33d2ef784a531c359399ad764243399673c8f5/pycountry-26.2.16.tar.gz", hash = "sha256:5b6027d453fcd6060112b951dd010f01f168b51b4bf8a1f1fc8c95c8d94a0801", size = 7711342, upload-time = "2026-02-17T03:42:52.367Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/9c/42/7703bd45b62fecd44cd7d3495423097e2f7d28bc2e99e7c1af68892ab157/pycountry-26.2.16-py3-none-any.whl", hash = "sha256:115c4baf7cceaa30f59a4694d79483c9167dbce7a9de4d3d571c5f3ea77c305a", size = 8044600, upload-time = "2026-02-17T03:42:49.777Z" },
-]
-
-[[package]]
 name = "pycparser"
 version = "3.11"
 source = { registry = "https://pypi.org/simple" }
@@ -1887,15 +1869,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/c7/0d/e3ea8a841ada42b7d66ef2a588859056e0c498a0cd5fbd42555cfc10d39d/pytrove-2.0.0-py3-none-any.whl", hash = "sha256:7d6edf85400657e4e25347547d97f595c39f4187e1e00af1320ea8bc22329537", size = 263651, upload-time = "2026-11-01T04:28:29.909Z" },
 ]
 
-[package.optional-dependencies]
-country = [
-    { name = "phonenumbers" },
-    { name = "pycountry" },
-]
-phone = [
-    { name = "phonenumbers" },
-]
-
 [[package]]
 name = "pyyaml"
 version = "6.0.3"
@@ -2128,7 +2101,7 @@ source = { editable = "." }
 dependencies = [
     { name = "aiohttp", extra = ["speedups"] },
     { name = "pydantic" },
-    { name = "pytrove", extra = ["country", "phone"] },
+    { name = "pytrove" },
     { name = "typing-extensions", marker = "python_full_version < '3.11'" },
 ]
 
@@ -2156,7 +2129,7 @@ test = [
 requires-dist = [
     { name = "aiohttp", extras = ["speedups"], specifier = ">=3.14.4,<4.0" },
     { name = "pydantic", specifier = ">=2.14.2,<3.0" },
-    { name = "pytrove", extras = ["country", "phone"], specifier = ">=2.0.0,<3.0.0" },
+    { name = "pytrove", specifier = ">=2.0.0,<3.0.0" },
     { name = "typing-extensions", marker = "python_full_version < '3.11'", specifier = ">=4.1" },
 ]
 

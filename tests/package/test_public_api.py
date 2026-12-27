@@ -29,10 +29,7 @@ MODULES = [
 # Packages that re-export everything their submodules declare; the rest expose a deliberate subset.
 AGGREGATORS = [
     "WolfTg.methods",
-    "WolfTg.types",
-    "WolfTg.enums",
     "WolfTg.errors",
-    "WolfTg.errors.exceptions",
 ]
 
 # hatchling's default pattern for reading the version from `WolfTg/__init__.py`.

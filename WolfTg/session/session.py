@@ -1,13 +1,22 @@
-"""`Session`: the retry and rate-limit loop, request building and response parsing."""
+"""`Session`: the retry and rate-limit loop, and response parsing."""
 
 from __future__ import annotations as _annotations
 
-from typing import TYPE_CHECKING, cast
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from pydantic import ValidationError
 from http import HTTPStatus
 
-from ..errors import ApiError, InvalidResponseError, ResponseValidationError, TooManyRequests
+from ..errors import (
+    ApiError,
+    ApiUnavailable,
+    ConnectionFailedError,
+    InternalServerError,
+    InvalidResponseError,
+    ResponseValidationError,
+    TooManyRequests,
+)
 from ..methods import ApiMethod, Response
 
 import asyncio
@@ -16,118 +25,123 @@ import logging
 
 if TYPE_CHECKING:
     from pytrove.typings import Number
-    from ..client import Client
-    from ..models import RequestData
-    from ..types import ApiType
+    from ..methods import ApiType
 
 log = logging.getLogger(__name__)
+
+# By id, not by class: a 500 without a known id may come from a proxy after the request ran.
+RETRYABLE_ERROR_IDS = frozenset((InternalServerError.ID, ApiUnavailable.ID))
+
+
+@dataclass(frozen=True, slots=True)
+class RequestData:
+    """HTTP request ready to be sent by a session."""
+
+    method: Literal["GET", "POST"]
+    # Kept out of repr: headers hold the API key, and the body may hold a password or code
+    headers: dict[str, str] = field(repr=False)
+    url: str
+    json_data: dict[str, Any] | None = field(default=None, repr=False)
 
 
 class Session:
     """Base for transports: subclasses implement `make_request`, `start` and `stop`."""
 
-    RETRIES = 1
-    TIMEOUT = 60
-    SLEEP_THRESHOLD = 60
-
-    def __init__(
-        self,
-        client: Client,
-        retries: int = RETRIES,
-        timeout: Number = TIMEOUT,
-        sleep_threshold: Number = SLEEP_THRESHOLD,
-    ) -> None:
-        """Bind the session to `client` and set its default call settings."""
-        self.client = client
-
-        self.retries = retries
-        self.timeout = timeout
-        self.sleep_threshold = sleep_threshold
-
     async def __call__(
         self,
         api_method: ApiMethod[ApiType],
-        retries: int | None = None,
-        timeout: Number | None = None,
-        sleep_threshold: Number | None = None,
+        request_data: RequestData,
+        *,
+        retries: int,
+        timeout: Number | None,
+        sleep_threshold: Number,
+        retry_delay: Number,
     ) -> ApiType:
-        """Send `api_method`, retrying only on short rate limits.
+        """Send `request_data`, retrying the failures that are known to be safe to repeat.
 
-        A timeout is not retried: the server may already have run the request
-        (a purchase, say), so sending it again could repeat it.
+        Those are rate limits, the API's own internal or unavailable errors, and a connection
+        that never opened. A timeout, a dropped connection or an unknown error is not
+        retried: the server may already have run the request (a purchase, say).
 
         Raises:
-            TooManyRequests: The server asked to wait longer than `sleep_threshold`,
-                gave no numeric wait, or was still limiting after the last attempt.
+            ApiError: The API returned an error, still there after the last attempt if it is
+                one that is retried.
             TimeoutError: The request timed out.
+            ConnectionFailedError: The connection could not be opened.
+            ValueError: `retries` is less than 1.
         """
-        retries, timeout, sleep_threshold, req_data = self._resolve_call_params(
-            api_method, retries, timeout, sleep_threshold
-        )
-        # اسم الـ method فقط: req_data يحمل الـ API key وقد يحمل password
+        # Log the method name only: request_data holds the API key and maybe a password
         name = type(api_method).__name__
 
-        i = 0
-        while True:
-            i += 1
-            log.debug("Attempt %d/%d | method=%s", i, retries, name)
+        for attempt in range(1, retries + 1):
+            log.debug("Attempt %d/%d | method=%s", attempt, retries, name)
 
             try:
-                status_code, content = await self.make_request(req_data, timeout=timeout)
-            except TimeoutError as e:
-                log.warning("Timed out | method=%s timeout=%s", name, timeout)
-                msg = f"Request timed out for {name}"
-                raise TimeoutError(msg) from e
-
-            try:
-                response = self._parse_and_validate_response(api_method, name, status_code, content)
-                return cast("ApiType", response.result)
+                return await self.send(api_method, request_data, timeout=timeout)
             except TooManyRequests as e:
-                retry_after = e.value
-
-                # قيمة غير رقمية (مثل "30") لا تُقارن بالرقم، فنرفع الخطأ كما هو
+                # May be missing or of another type, which cannot be compared with a number
+                wait = getattr(e.parameters, "retry_after", None)
                 if (
-                    not isinstance(retry_after, (int, float))
-                    or retry_after > sleep_threshold
-                    or i >= retries
+                    attempt == retries
+                    or not isinstance(wait, (int, float))
+                    or wait > sleep_threshold
                 ):
                     raise
 
                 log.warning(
-                    "Rate limited, sleeping | method=%s retry_after=%s attempt=%d/%d",
+                    "Retrying | method=%s error=%s wait=%s attempt=%d/%d",
                     name,
-                    retry_after,
-                    i,
+                    type(e).__name__,
+                    wait,
+                    attempt,
                     retries,
                 )
-                await asyncio.sleep(retry_after)
+                await asyncio.sleep(wait)
+            except (InternalServerError, ApiUnavailable, ConnectionFailedError) as e:
+                if attempt == retries or (
+                    isinstance(e, ApiError) and e.error_id not in RETRYABLE_ERROR_IDS
+                ):
+                    raise
 
-    def _resolve_call_params(
+                log.warning(
+                    "Retrying | method=%s error=%s wait=%s attempt=%d/%d",
+                    name,
+                    type(e).__name__,
+                    retry_delay,
+                    attempt,
+                    retries,
+                )
+                await asyncio.sleep(retry_delay)
+
+        # Reached only when the loop never ran
+        msg = f"retries must be >= 1, got {retries}"
+        raise ValueError(msg)
+
+    async def send(
         self,
-        api_method: ApiMethod,
-        retries: int | None,
+        api_method: ApiMethod[ApiType],
+        request_data: RequestData,
+        *,
         timeout: Number | None,
-        sleep_threshold: Number | None,
-    ) -> tuple[int, Number, Number, RequestData]:
+    ) -> ApiType:
+        """Send `request_data` once and return the parsed result.
 
-        if retries is None:
-            retries = self.retries
+        Raises:
+            ApiError: The API returned an error, or a response that cannot be used.
+            TimeoutError: The request timed out.
+            ConnectionFailedError: The connection could not be opened.
+        """
+        name = type(api_method).__name__
 
-        # الـ transport يستلم رقماً دائماً: aiohttp مثلاً تفسّر None كبلا حد
-        if timeout is None:
-            timeout = self.timeout
+        try:
+            status_code, content = await self.make_request(request_data, timeout=timeout)
+        except TimeoutError as e:
+            log.warning("Timed out | method=%s timeout=%s", name, timeout)
+            msg = f"Request timed out for {name}"
+            raise TimeoutError(msg) from e
 
-        if sleep_threshold is None:
-            sleep_threshold = self.sleep_threshold
-
-        # Reject a nonsense value instead of silently treating it as 1.
-        if retries < 1:
-            msg = f"retries must be >= 1, got {retries}"
-            raise ValueError(msg)
-
-        req_data = self.client.config.build_request(self.client.api_key, api_method)
-
-        return retries, timeout, sleep_threshold, req_data
+        response = self._parse_and_validate_response(api_method, name, status_code, content)
+        return cast("ApiType", response.result)
 
     def _parse_and_validate_response(
         self, method: ApiMethod[ApiType], method_name: str, status_code: int, content: str
@@ -136,7 +150,7 @@ class Session:
         try:
             data = json.loads(content)
         except json.JSONDecodeError as e:
-            # الـ status يفرّق توقف الخادم (صفحة HTML مع 502/503) عن خلل في الرد
+            # The status tells an outage (an HTML page with 502/503) from a malformed response
             msg = f"HTTP {status_code}: {e}"
             raise InvalidResponseError(msg, method_name) from e
 
@@ -153,8 +167,13 @@ class Session:
 
         ApiError.raise_it(status_code, response, method_name)
 
-    async def make_request(self, request_data: RequestData, *, timeout: Number) -> tuple[int, str]:
-        """Send `request_data` and return `(status_code, body_text)` within `timeout` seconds."""
+    async def make_request(
+        self, request_data: RequestData, *, timeout: Number | None
+    ) -> tuple[int, str]:
+        """Send `request_data` and return `(status_code, body_text)`.
+
+        `timeout` is in seconds; None waits with no limit.
+        """
         raise NotImplementedError
 
     async def start(self) -> None:
@@ -164,4 +183,7 @@ class Session:
         """Release transport resources (no-op by default)."""
 
 
-__all__ = ("Session",)
+__all__ = (
+    "RequestData",
+    "Session",
+)

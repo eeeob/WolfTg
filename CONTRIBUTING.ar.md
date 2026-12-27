@@ -38,25 +38,24 @@ uv run --locked pre-commit install  # or: make hooks (ruff and ty before each co
 
 هذه الملفات مولّدة من WolfTg API، ولا تُعدَّل يدويًا أبدًا:
 
-- `WolfTg/methods/` و `WolfTg/types/` و `WolfTg/enums/` (ما عدا `base.py`)
-- `WolfTg/errors/exceptions/`
+- `WolfTg/methods/` (ما عدا `base.py`): كل method مع الرد الخاص بها
+- `WolfTg/errors/exceptions.py`
 
 تبدأ هذه الملفات بالسطر `# This file is auto-generated`. لتغييرها، عدّل المولّد في `compiler/`
 ثم أعد التوليد:
 
 ```bash
-uv run python compiler/compiler.py           # fetch the live API schema and errors, then generate
-uv run python compiler/schema/compiler.py    # offline, from compiler/schema/source.json
-uv run python compiler/errors/compiler.py    # offline, from compiler/errors/source.json
+uv run python compiler/compiler.py <openapi-url>   # fetch the API schema, save it, then generate
+uv run python compiler/compiler.py                 # offline, from compiler/openapi.json
 ```
 
-يشغّل `make regen` المولّدين offline. الملفات `compiler/*/source.json` تُجلب من الـ API؛ لا تعدّلها
+يشغّل `make regen` المولّد offline. الملف `compiler/openapi.json` يُجلب من الـ API؛ لا تعدّله
 يدويًا. ضع تغيير المولّد والملفات المعاد توليدها في commit واحد.
 
 ## الاختبارات
 
 - يطابق `tests/` بنية المكتبة في مجلدات (`client/` و `session/` و `errors/` و `methods/`
-  و `models/` و `enums/` و `typings/` و `compiler/` و `package/`). لا يوجد `__init__.py`: يعمل
+  و `compiler/` و `package/`). لا يوجد `__init__.py`: يعمل
   pytest بـ `--import-mode=importlib`، لذا يمكن أن تتكرر أسماء ملفات الاختبار بين المجلدات.
 - الـ session الوهمية والردود الجاهزة (`FakeSession` و `OK_BODY` و `ERR_BODY`
   و `rate_limited_body`) موجودة في `tests/support.py`؛ استوردها بـ `from support import ...`.
