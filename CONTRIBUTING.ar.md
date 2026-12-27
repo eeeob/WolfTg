@@ -57,7 +57,7 @@ uv run python compiler/compiler.py                 # offline, from compiler/open
 - يطابق `tests/` بنية المكتبة في مجلدات (`client/` و `session/` و `errors/` و `methods/`
   و `compiler/` و `package/`). لا يوجد `__init__.py`: يعمل
   pytest بـ `--import-mode=importlib`، لذا يمكن أن تتكرر أسماء ملفات الاختبار بين المجلدات.
-- الـ session الوهمية والردود الجاهزة (`FakeSession` و `OK_BODY` و `ERR_BODY`
+- الـ session الوهمية والردود الجاهزة (`FakeSession` و `OK_BODY`
   و `rate_limited_body`) موجودة في `tests/support.py`؛ استوردها بـ `from support import ...`.
   أما الـ fixture `session_factory` ففي `tests/conftest.py`. لا تتصل الاختبارات بالشبكة أبدًا.
 - لا تضع API key حقيقيًا في الاختبارات أو الكود. استخدم `"K"`.

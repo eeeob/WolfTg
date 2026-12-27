@@ -57,7 +57,7 @@ do not edit it by hand. Commit the generator change and the regenerated files to
 - `tests/` mirrors the library in folders (`client/`, `session/`, `errors/`, `methods/`,
   `compiler/`, `package/`). There is no `__init__.py`: pytest
   runs with `--import-mode=importlib`, so test file names may repeat across folders.
-- The fake session and canned bodies (`FakeSession`, `OK_BODY`, `ERR_BODY`,
+- The fake session and canned bodies (`FakeSession`, `OK_BODY`,
   `rate_limited_body`) live in `tests/support.py`; import them with `from support import ...`.
   The `session_factory` fixture is in `tests/conftest.py`. Tests never hit the network.
 - Never put a real API key in tests or code. Use `"K"`.

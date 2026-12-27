@@ -15,7 +15,6 @@ class ApiObject(BaseModel):
 
     model_config = ConfigDict(
         extra="allow",
-        validate_assignment=True,
         frozen=True,
         arbitrary_types_allowed=True,
         defer_build=True,
@@ -52,8 +51,6 @@ class ApiMethod(BaseModel, ABC, Generic[ApiType]):
 
     model_config = ConfigDict(
         extra="allow",
-        use_enum_values=True,
-        populate_by_name=True,
         arbitrary_types_allowed=True,
     )
 

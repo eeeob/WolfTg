@@ -17,7 +17,6 @@ if TYPE_CHECKING:
     from WolfTg.session import RequestData
 
 OK_BODY = '{"ok": true, "result": {"balances": {"top_up": 1.0}, "total": 1.0}}'
-ERR_BODY = '{"ok": false, "error": {"id": null, "message": "bad"}}'
 
 Responses: TypeAlias = list[tuple[int, str]]
 
